@@ -108,6 +108,7 @@ export const createImportTaskSchema = z.object({
     language: z.enum(['zh', 'en']).default('zh'),
     subjectId: z.string().max(100).nullish(),
     targetSubjectId: z.string().max(100).nullish(),
+    gradeSemester: z.string().trim().max(100).nullish(),
     paperLevel: z.string().max(MAX_PAPER_LEVEL_LENGTH).nullish(),
     source: z.string().trim().max(200).nullish(),
     /** 一图多题批量导入始终直接入库 */
@@ -179,11 +180,12 @@ export function toSummary(task: SummaryRow): ImportTaskSummary {
 }
 
 /** 任务详情：题目图片只在明确需要（进入校对页）时返回，状态轮询与创建响应不重复传输整张图片 */
-function toDetail(task: SummaryRow & { paperLevel: string | null; source?: string | null; imageData?: string }, options: { image?: boolean } = {}): ImportTaskDetail {
+function toDetail(task: SummaryRow & { gradeSemester?: string | null; paperLevel: string | null; source?: string | null; imageData?: string }, options: { image?: boolean } = {}): ImportTaskDetail {
     return {
         ...toSummary(task),
         result: parseResult(task.result),
         imageData: options.image ? task.imageData || null : null,
+        gradeSemester: task.gradeSemester ?? null,
         paperLevel: task.paperLevel,
         source: task.source ?? null,
     };
@@ -332,7 +334,8 @@ async function saveTask(task: ImportTask, user: User, input: unknown): Promise<S
 
 /** 自动入库：用识别结果直接保存 */
 function autoSavePayload(task: ImportTask, result: ParsedQuestion) {
-    return parsedQuestionToSavePayload(result, {
+    const mergedResult = task.gradeSemester ? { ...result, gradeSemester: task.gradeSemester } : result;
+    return parsedQuestionToSavePayload(mergedResult, {
         subjectId: task.targetSubjectId,
         imageUrl: task.imageData,
         source: task.source ?? null,
@@ -359,19 +362,28 @@ export function hasAnalyzableImage(task: Pick<ImportTask, 'imageData'>): boolean
 function analyzeTask(task: ImportTask & { user: User }): Promise<ParsedQuestion> {
     const link = task.batchId ? `/import-batches/${task.batchId}` : `/import-tasks/${task.id}`;
     const language = task.language === 'en' ? 'en' : 'zh';
+    const effectiveSubjectId = task.targetSubjectId ?? task.subjectId;
     if (hasAnalyzableImage(task)) {
         return analyzeQuestionForUser({
             email: task.user.email,
             userId: task.user.id,
             imageBase64: task.imageData,
             language,
-            subjectId: task.subjectId,
+            subjectId: effectiveSubjectId,
+            gradeSemester: task.gradeSemester,
             link,
             referenceText: task.inputText || null,
         });
     }
     if (task.inputText) {
-        return analyzeQuestionTextForUser({ userId: task.user.id, questionText: task.inputText, language, subjectId: task.subjectId, link });
+        return analyzeQuestionTextForUser({
+            userId: task.user.id,
+            questionText: task.inputText,
+            language,
+            subjectId: effectiveSubjectId,
+            gradeSemester: task.gradeSemester,
+            link,
+        });
     }
     // 无文字且无原图时按图片路径走，由 AI 服务报错（与旧行为一致）
     return analyzeQuestionForUser({
@@ -379,7 +391,8 @@ function analyzeTask(task: ImportTask & { user: User }): Promise<ParsedQuestion>
         userId: task.user.id,
         imageBase64: task.imageData,
         language,
-        subjectId: task.subjectId,
+        subjectId: effectiveSubjectId,
+        gradeSemester: task.gradeSemester,
         link,
     });
 }
@@ -535,6 +548,7 @@ export async function createImportTask(user: User, raw: unknown, measured: { rec
                 language: input.language,
                 subjectId: input.subjectId || null,
                 targetSubjectId: input.targetSubjectId || null,
+                gradeSemester: input.gradeSemester?.trim() || null,
                 paperLevel: input.paperLevel || null,
                 imageData: input.imageBase64,
                 source: input.source?.trim() || null,
@@ -706,7 +720,14 @@ export async function confirmImportTask(user: User, id: string, raw: unknown): P
         return current ? busyOrDone(current) : notFound('IMPORT_TASK_NOT_FOUND');
     }
     try {
-        const outcome = await saveTask(task, user, { ...parsed.data, source: parsed.data.source ?? task.source, subjectId, originalImageUrl: task.imageData });
+        const outcome = await saveTask(task, user, {
+            ...parsed.data,
+            source: parsed.data.source ?? task.source,
+            gradeSemester: parsed.data.gradeSemester ?? task.gradeSemester ?? undefined,
+            paperLevel: parsed.data.paperLevel ?? task.paperLevel ?? undefined,
+            subjectId,
+            originalImageUrl: task.imageData,
+        });
         if (!outcome.ok) return questionSaveFailureToResponse(outcome.failure);
         const saved = await prisma.importTask.findUniqueOrThrow({ where: { id }, include: withItem });
         return NextResponse.json({ ...outcome.body, importTask: toSummary(saved) }, { status: outcome.status });

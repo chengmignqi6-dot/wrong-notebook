@@ -110,6 +110,7 @@ export const createImportBatchSchema = z.object({
     language: z.enum(['zh', 'en']).default('zh'),
     subjectId: z.string().max(100).nullish(),
     targetSubjectId: z.string().max(100).nullish(),
+    gradeSemester: z.string().trim().max(100).nullish(),
     paperLevel: z.string().max(MAX_PAPER_LEVEL_LENGTH).nullish(),
     questionSource: z.string().trim().max(200).nullish(),
 }).superRefine((input, context) => {
@@ -144,7 +145,7 @@ const startSchema = z.object({
  */
 const batchSelect = {
     id: true, userId: true, clientRequestId: true, source: true, splitter: true, status: true, mode: true, language: true,
-    subjectId: true, targetSubjectId: true, paperLevel: true, sourceText: true, imageInfo: true, draft: true, version: true,
+    subjectId: true, targetSubjectId: true, gradeSemester: true, paperLevel: true, sourceText: true, imageInfo: true, draft: true, version: true,
     error: true, attempts: true, runnerId: true, heartbeatAt: true, readAt: true, startedAt: true, finishedAt: true,
     createdAt: true, updatedAt: true,
     tasks: { select: summarySelect },
@@ -462,6 +463,7 @@ export async function createImportBatch(user: User, raw: unknown): Promise<Creat
                 language: input.language,
                 subjectId: input.subjectId || null,
                 targetSubjectId: input.targetSubjectId || null,
+                gradeSemester: input.gradeSemester?.trim() || null,
                 paperLevel: input.paperLevel || null,
                 sourceText,
                 imageData: pageImages?.length
@@ -602,6 +604,7 @@ export async function startImportBatch(user: User, id: string, raw: unknown): Pr
                         language: batch.language,
                         subjectId: batch.subjectId,
                         targetSubjectId: batch.targetSubjectId,
+                        gradeSemester: batch.gradeSemester,
                         paperLevel: batch.paperLevel,
                         // ai 模式：图片批次按图片识别（分题转写与自带答案作参考文字）；文字批次带原图的题按图片识别（文字层作参考），纯文字题按文字识别
                         imageData: source === 'image' ? images.get(item.key)?.imageBase64 ?? '' : (item.image ?? ''),
@@ -698,6 +701,7 @@ async function startWithDraftResults(
                         language: batch.language,
                         subjectId: batch.subjectId,
                         targetSubjectId: targetNotebookId,
+                        gradeSemester: batch.gradeSemester,
                         paperLevel: batch.paperLevel,
                         // 图片批次（扫描版 PDF）的裁片作为题目原图保存；文字批次用草稿中的原图
                         imageData: cropImages?.get(item.key)?.imageBase64 ?? item.image ?? '',

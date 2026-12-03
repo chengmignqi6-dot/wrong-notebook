@@ -42,6 +42,10 @@ export interface TargetSubjectContext {
     confirmBeforeImport: boolean;
     /** 免确认直接入库时放入的错题本 */
     importSubjectId?: string | null;
+    /** 录入前预选的年级学期（选填） */
+    gradeSemester?: string | null;
+    /** 录入前预选的试卷类型/卷别（选填） */
+    paperLevel?: string | null;
     /** 题目来源（选填），写入识别结果与错题 */
     source?: string | null;
 }
@@ -104,6 +108,8 @@ export function buildCreateTaskParams(
         language: ctx.language,
         subjectId: ctx.analyzeSubjectId,
         targetSubjectId: resolveTargetSubjectId(ctx),
+        gradeSemester: ctx.gradeSemester?.trim() || undefined,
+        paperLevel: ctx.paperLevel || undefined,
         clientTimings: image.timings,
         imageInfo: image.info,
         source: ctx.source?.trim() || undefined,
@@ -129,6 +135,8 @@ export function buildTextBatchParams(params: TextBatchParams, ctx: TargetSubject
         language: params.language,
         subjectId: params.analyzeSubjectId ?? params.textNotebookId,
         targetSubjectId: resolveTargetSubjectId(ctx),
+        gradeSemester: ctx.gradeSemester?.trim() || undefined,
+        paperLevel: ctx.paperLevel || undefined,
         questionSource: ctx.source?.trim() || undefined,
     };
 }
@@ -145,6 +153,8 @@ export function buildImageBatchParams(
         language: ctx.language,
         subjectId: ctx.analyzeSubjectId,
         targetSubjectId: resolveTargetSubjectId(ctx),
+        gradeSemester: ctx.gradeSemester?.trim() || undefined,
+        paperLevel: ctx.paperLevel || undefined,
         questionSource: ctx.source?.trim() || undefined,
     };
 }
@@ -153,16 +163,18 @@ export interface TextReanswerParams {
     questionText: string;
     language: "zh" | "en";
     textNotebook?: { id: string; name: string };
+    gradeSemester?: string | null;
 }
 
 /** 文字解题的 /api/reanswer 请求体 */
-export function buildTextReanswerBody({ questionText, language, textNotebook }: TextReanswerParams) {
+export function buildTextReanswerBody({ questionText, language, textNotebook, gradeSemester }: TextReanswerParams) {
     return {
         questionText,
         language,
         forImport: true,
         subject: textNotebook?.name,
         subjectId: textNotebook?.id,
+        ...(gradeSemester?.trim() ? { gradeSemester: gradeSemester.trim() } : {}),
     };
 }
 

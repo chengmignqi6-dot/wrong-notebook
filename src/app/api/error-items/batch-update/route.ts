@@ -20,7 +20,7 @@ export const POST = withUser(async (req: Request, { user }: AuthenticatedContext
         if (!parsed.success) {
             return validationError("ids must be a non-empty array of at most 100 strings, and source or gradeSemester is required", parsed.error.issues);
         }
-        const { ids, source, gradeSemester } = parsed.data;
+        const { ids, source, gradeSemester, paperLevel, questionType } = parsed.data;
 
         const owned = await prisma.errorItem.findMany({
             where: { id: { in: ids }, userId: user.id },
@@ -32,6 +32,22 @@ export const POST = withUser(async (req: Request, { user }: AuthenticatedContext
         const data: Prisma.ErrorItemUncheckedUpdateInput = {};
         if (source !== undefined) data.source = source?.trim() || null;
         if (gradeSemester !== undefined) data.gradeSemester = gradeSemester?.trim() || null;
+        if (questionType !== undefined) data.questionType = questionType?.trim() || null;
+        if (paperLevel !== undefined) {
+            const trimmedPaper = paperLevel?.trim() || null;
+            if (trimmedPaper) {
+                const group = await prisma.paperGroup.findFirst({
+                    where: { id: trimmedPaper, userId: user.id },
+                    select: { id: true },
+                });
+                if (!group) {
+                    return validationError("Invalid paperLevel");
+                }
+                data.paperLevel = group.id;
+            } else {
+                data.paperLevel = null;
+            }
+        }
 
         let updated = 0;
         if (ownedIds.length > 0) {

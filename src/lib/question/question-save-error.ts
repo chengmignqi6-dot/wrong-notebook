@@ -1,4 +1,5 @@
 import { getApiErrorMessage, getErrorMessage } from '@/lib/error-message';
+import { formatArithmeticMismatchHint, type ArithmeticMismatch } from '@/lib/ai/fact-check';
 import type { Translations } from '@/lib/translations';
 
 function asRecord(value: unknown): Record<string, unknown> | undefined {
@@ -57,6 +58,16 @@ export function getQuestionSaveErrorMessage(error: unknown, t: Translations): st
     if (backendMessage === 'QUESTION_SAVE_GRADE_FAILED') {
         const reason = translatedError(details?.reason, t);
         if (reason) message += `\n${reason}`;
+    }
+    if (backendMessage === 'QUESTION_SAVE_ARITHMETIC_ERROR' && Array.isArray(details?.mismatches)) {
+        const mismatches = details.mismatches.filter(
+            (item): item is ArithmeticMismatch =>
+                typeof item === 'object' && item !== null && 'expression' in item && 'expected' in item,
+        );
+        if (mismatches.length > 0) {
+            const isEnglish = t.common.save === 'Save';
+            message += `\n${formatArithmeticMismatchHint(mismatches, isEnglish ? 'en' : 'zh')}`;
+        }
     }
     if (status === 400) message += validationMessages(data?.details, t).map((line) => `\n${line}`).join('');
     if (typeof details?.databaseCode === 'string' && /^P\d{4}$/.test(details.databaseCode)) {

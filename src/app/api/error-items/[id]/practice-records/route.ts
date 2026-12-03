@@ -4,7 +4,9 @@ import { forbidden, notFound, internalError } from "@/lib/api-errors";
 import { withUser } from "@/lib/api-handler";
 import type { AuthenticatedContext } from "@/lib/api-handler";
 import { createLogger } from "@/lib/logger";
+import { getAppTimeZone } from "@/lib/config";
 import { masteryStatusOf } from "@/lib/mastery-status";
+import { getReviewPlan, isReviewDue } from "@/lib/review-schedule";
 
 const logger = createLogger('api:error-items:practice-records');
 
@@ -22,6 +24,7 @@ export const GET = withUser(async (_req: Request, { user, params }: RouteContext
             where: { id },
             select: {
                 userId: true,
+                createdAt: true,
                 masteryLevel: true,
                 masteryProbability: true,
                 masteryReason: true,
@@ -56,11 +59,16 @@ export const GET = withUser(async (_req: Request, { user, params }: RouteContext
             return forbidden("Not authorized to access this item");
         }
 
-        const { userId: _userId, practiceRecords, ...mastery } = item;
+        const { userId: _userId, createdAt, practiceRecords, ...mastery } = item;
+        const timeZone = getAppTimeZone();
+        const plan = getReviewPlan(createdAt, practiceRecords, timeZone);
         return NextResponse.json({
             ...mastery,
             masteryStatus: masteryStatusOf(practiceRecords.length, mastery.masteryProbability, user.masteryThreshold),
             masteryThreshold: user.masteryThreshold,
+            reviewStage: plan.stage,
+            nextReviewAt: plan.nextReviewAt,
+            isReviewDue: isReviewDue(plan, timeZone),
             records: practiceRecords.map(({ examQuestion, ...record }) => ({
                 ...record,
                 exam: examQuestion

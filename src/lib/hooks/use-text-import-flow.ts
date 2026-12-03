@@ -30,6 +30,9 @@ export interface TextFlowDeps {
     importSubjectId?: string | null;
     textNotebook?: { id: string; name: string };
     fixedSubjectId?: string;
+    gradeSemester?: string | null;
+    paperLevel?: string | null;
+    source?: string | null;
     confirmBeforeImport: boolean;
     aiTimeout: number;
     setAnalysisStep: (step: ProgressStatus) => void;
@@ -41,7 +44,7 @@ export interface TextFlowDeps {
  * 多题文字批次创建。管理校对步骤、解析结果与最近一次导入。
  */
 export function useTextImportFlow(deps: TextFlowDeps) {
-    const { logPrefix, t, language, analyzeSubjectId, importSubjectId, textNotebook, fixedSubjectId, confirmBeforeImport, aiTimeout } = deps;
+    const { logPrefix, t, language, analyzeSubjectId, importSubjectId, textNotebook, fixedSubjectId, gradeSemester, paperLevel, source, confirmBeforeImport, aiTimeout } = deps;
     const router = useRouter();
     const [creatingBatch, setCreatingBatch] = useState(false);
     const [step, setStep] = useState<"upload" | "review">("upload");
@@ -49,20 +52,29 @@ export function useTextImportFlow(deps: TextFlowDeps) {
     const [currentImage, setCurrentImage] = useState<string | null>(null);
     const [lastImported, setLastImported] = useState<ImportedQuestion | null>(null);
 
-    const targetCtx = { fixedSubjectId, confirmBeforeImport, importSubjectId };
+    const targetCtx = { fixedSubjectId, confirmBeforeImport, importSubjectId, gradeSemester, paperLevel, source };
 
     /** 文字解题结果：未开启人工确认时直接入库，否则进入校对页 */
     const handleTextParsed = async (data: ParsedQuestion) => {
+        const enriched: ParsedQuestion = {
+            ...data,
+            gradeSemester: gradeSemester?.trim() || data.gradeSemester,
+            source: source?.trim() || data.source,
+        };
         if (!confirmBeforeImport) {
             deps.setAnalysisStep('saving');
-            const imported = await saveParsedQuestion(data, { subjectId: importSubjectId, imageUrl: null });
+            const imported = await saveParsedQuestion(enriched, {
+                subjectId: importSubjectId,
+                imageUrl: null,
+                paperLevel: paperLevel || undefined,
+            });
             setLastImported(imported);
             setCurrentImage(null);
             frontendLogger.info(logPrefix, 'Imported without review', { id: imported.id });
             return;
         }
         setCurrentImage(null);
-        setParsedData(data);
+        setParsedData(enriched);
         setStep("review");
     };
 
@@ -74,7 +86,7 @@ export function useTextImportFlow(deps: TextFlowDeps) {
         try {
             deps.setAnalysisStep('analyzing');
             const result = await apiClient.post<ReanswerResponse>("/api/reanswer",
-                buildTextReanswerBody({ questionText, language, textNotebook }),
+                buildTextReanswerBody({ questionText, language, textNotebook, gradeSemester }),
                 { timeout: aiTimeout, recoverable: true });
 
             deps.setAnalysisStep('processing');

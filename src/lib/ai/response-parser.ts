@@ -21,6 +21,7 @@ import {
 import { normalizeMistakeStatusForSave } from "@/lib/question/mistake-status";
 import { parseRecognizedGrade } from "@/lib/question/question-grade";
 import { stripDottedQuestionNumber } from "@/lib/question-split/text";
+import { sanitizeWrongAnswerText } from "./fact-check";
 import { createLogger } from "../logger";
 
 const logger = createLogger('ai:response-parser');
@@ -68,7 +69,8 @@ export function parseQuestionResponse(text: string): ParsedQuestion {
     const subjectRaw = extractTag(text, "subject");
     const knowledgePointsRaw = extractTag(text, "knowledge_points");
     const requiresImageRaw = extractTag(text, "requires_image");
-    const wrongAnswerText = extractTag(text, "wrong_answer_text") || "";
+    const rawWrongAnswerText = extractTag(text, "wrong_answer_text") || "";
+    const wrongAnswerText = sanitizeWrongAnswerText(rawWrongAnswerText, questionText) ?? "";
     const mistakeAnalysis = extractTag(text, "mistake_analysis") || "";
     const mistakeStatusRaw = extractTag(text, "mistake_status");
 

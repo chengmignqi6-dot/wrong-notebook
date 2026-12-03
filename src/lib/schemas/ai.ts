@@ -50,6 +50,7 @@ export const analyzeBodySchema = z.object({
     imageBase64: z.string().min(1).max(MAX_AI_IMAGE_BASE64_LENGTH),
     language: optionalLanguage,
     subjectId: optionalText(100),
+    gradeSemester: optionalText(100),
     mimeType: optionalText(100),
 }).superRefine(validateImagePayload);
 

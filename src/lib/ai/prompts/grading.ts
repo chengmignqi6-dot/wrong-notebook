@@ -46,15 +46,18 @@ export function generateGradingPrompt(input: {
   answerText: string;
   analysis?: string | null;
   userAnswer: string;
+  hasHandwritingImage?: boolean;
   language?: 'zh' | 'en';
 }): string {
-  return replaceVariables(DEFAULT_GRADING_TEMPLATE, {
+  const base = replaceVariables(DEFAULT_GRADING_TEMPLATE, {
     language_instruction: input.language === 'en'
       ? 'Write the "reason" field in English.'
       : '"reason" 字段使用简体中文。',
     question_text: input.questionText,
     answer_text: input.answerText || '（无）',
     analysis: input.analysis || '（无）',
-    user_answer: input.userAnswer,
+    user_answer: input.userAnswer || (input.hasHandwritingImage ? '（见附带的学生手写答题图片）' : '（空）'),
   }).trim();
+  if (!input.hasHandwritingImage) return base;
+  return `${base}\n\n【手写图片说明】\n本次附带了学生的手写答题图片，请先仔细辨认图片中的手写算式、步骤与最终答案，再结合文字答案（如有）依据上述规则判定正误。若图片为空白或字迹完全无法辨认，判为错误并在 reason 中说明。`;
 }

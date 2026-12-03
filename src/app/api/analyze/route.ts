@@ -32,13 +32,14 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
             logger.warn('Invalid request body');
             return badRequest("Missing image data");
         }
-        const { language = 'zh', subjectId, imageBase64, mimeType } = parsed.data;
+        const { language = 'zh', subjectId, gradeSemester, imageBase64, mimeType } = parsed.data;
 
         logger.debug({
             imageLength: imageBase64?.length,
             mimeType,
             language,
-            subjectId
+            subjectId,
+            gradeSemester
         }, 'Request received');
 
         const limited = await consumeAiQuota(user, 'analyze');
@@ -51,6 +52,7 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
             mimeType,
             language,
             subjectId,
+            gradeSemester,
         });
 
         logger.info('AI analysis successful');

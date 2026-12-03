@@ -130,7 +130,7 @@ describe('知识点重新生成', () => {
         expect(response.status).toBe(200);
         expect(data.tags).toEqual(['假设法解鸡兔同笼', '鸡兔同笼', '易错']);
         expect(data.questionType).toBe('solution');
-        expect(mocks.getScopeTagsFromDB).toHaveBeenCalledWith('math', 'primary', 'default');
+        expect(mocks.getScopeTagsFromDB).toHaveBeenCalledWith('math', 'primary', 'default', '四年级上');
         expect(mocks.getMathTagsFromDB).not.toHaveBeenCalled();
         expect(mocks.suggestKnowledgeTags.mock.calls[0][0]).toMatchObject({
             subject: '数学',
@@ -232,7 +232,7 @@ describe('知识点重新生成', () => {
         const response = await RETAG_ITEM(new Request('http://localhost', { method: 'POST' }), params('e1'));
 
         expect(response.status).toBe(200);
-        expect(mocks.getScopeTagsFromDB).toHaveBeenCalledWith('physics', 'senior_high', 'default');
+        expect(mocks.getScopeTagsFromDB).toHaveBeenCalledWith('physics', 'senior_high', 'default', '四年级上');
         expect(mocks.suggestKnowledgeTags.mock.calls[0][0]).toMatchObject({ subject: '物理', allowedTags: ['牛顿第二定律'] });
     });
 

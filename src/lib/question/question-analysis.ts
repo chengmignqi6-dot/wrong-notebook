@@ -29,6 +29,8 @@ export interface QuestionAnalysisInput {
     mimeType?: string;
     language: 'zh' | 'en';
     subjectId?: string | null;
+    /** 录入前手动预选的年级学期（优先于账户全局年级规则） */
+    gradeSemester?: string | null;
     /** 后台任务弹框中「查看」跳转的页面 */
     link?: string | null;
     /**
@@ -70,11 +72,11 @@ export async function analyzeQuestionForUser(input: QuestionAnalysisInput): Prom
                 gradeProfile = user;
                 const context = getQuestionGradeContext(user, getAppTimeZone());
                 userGrade = context.grade;
-                userGradeSemester = context.gradeSemester;
+                userGradeSemester = input.gradeSemester?.trim() || context.gradeSemester;
                 logger.debug({ userGrade, userGradeSemester }, 'Calculated user grade');
             }
 
-            // 错题本的学段 + 学科决定候选知识点：直接取该范围内的全部标签
+            // 错题本的学段 + 学科决定候选知识点：结合预选年级收窄范围，避免跨学段/超纲打标
             if (input.subjectId && user) {
                 const notebook = await prisma.subject.findUnique({
                     where: { id: input.subjectId },
@@ -85,7 +87,7 @@ export async function analyzeQuestionForUser(input: QuestionAnalysisInput): Prom
                     notebookName = notebook.name;
                     const scope = resolveNotebookScope(notebook);
                     subjectChinese = scope.subject ? SUBJECT_DISPLAY_NAMES[scope.subject] : null;
-                    candidateTags = await getNotebookCandidateTags(scope, notebook.tagSet || 'default', user.id);
+                    candidateTags = await getNotebookCandidateTags(scope, notebook.tagSet || 'default', user.id, userGradeSemester);
                     logger.debug({ scope, tagSet: notebook.tagSet, candidateTagCount: candidateTags?.tags.length }, 'Notebook scope resolved');
                 }
             }
@@ -113,10 +115,14 @@ export async function analyzeQuestionForUser(input: QuestionAnalysisInput): Prom
         logger.warn('Knowledge points is empty or null');
     }
 
+    const explicitGrade = input.gradeSemester?.trim() || null;
     return gradeProfile ? {
         ...analysisResult,
-        gradeSemester: resolveQuestionGrade(gradeProfile, { recognizedGradeSemester: analysisResult.gradeSemester }, getAppTimeZone()),
-    } : analysisResult;
+        gradeSemester: explicitGrade ?? resolveQuestionGrade(gradeProfile, { recognizedGradeSemester: analysisResult.gradeSemester }, getAppTimeZone()),
+    } : {
+        ...analysisResult,
+        ...(explicitGrade ? { gradeSemester: explicitGrade } : {}),
+    };
 }
 
 const PASSTHROUGH_AI_ERRORS = new Set([
@@ -140,6 +146,8 @@ export interface QuestionTextAnalysisInput {
     questionText: string;
     language: 'zh' | 'en';
     subjectId?: string | null;
+    /** 录入前手动预选的年级学期 */
+    gradeSemester?: string | null;
     link?: string | null;
 }
 
@@ -152,8 +160,11 @@ export async function analyzeQuestionTextForUser(input: QuestionTextAnalysisInpu
         where: { id: input.userId },
         select: { id: true, educationStage: true, enrollmentYear: true, gradeRecognitionMode: true, fixedGradeSemester: true },
     });
+    const explicitGrade = input.gradeSemester?.trim() || null;
+    const effectiveGrade = explicitGrade ?? (user ? getFixedQuestionGrade(user, getAppTimeZone()) : null);
     let candidateTags: CandidateTags | undefined;
     let notebookName: string | null = null;
+    let subjectChinese: string | null = null;
     if (input.subjectId) {
         const notebook = await prisma.subject.findFirst({
             where: { id: input.subjectId, userId: input.userId },
@@ -161,13 +172,14 @@ export async function analyzeQuestionTextForUser(input: QuestionTextAnalysisInpu
         });
         if (notebook) {
             notebookName = notebook.name;
-            candidateTags = await getNotebookCandidateTags(resolveNotebookScope(notebook), notebook.tagSet || 'default', input.userId);
+            const scope = resolveNotebookScope(notebook);
+            subjectChinese = scope.subject ? SUBJECT_DISPLAY_NAMES[scope.subject] : null;
+            candidateTags = await getNotebookCandidateTags(scope, notebook.tagSet || 'default', input.userId, effectiveGrade);
         }
     }
-    const fixedGrade = user ? getFixedQuestionGrade(user, getAppTimeZone()) : null;
     const result = await trackBackgroundTask(
         { userId: input.userId, kind: 'reanswer', subject: notebookName ?? describeQuestion({ questionText: input.questionText }), link: input.link ?? null },
-        async () => (await getAIService({ userId: input.userId, kind: 'reanswer' })).reanswerQuestion(input.questionText, input.language, notebookName, undefined, fixedGrade ?? undefined, candidateTags),
+        async () => (await getAIService({ userId: input.userId, kind: 'reanswer' })).reanswerQuestion(input.questionText, input.language, subjectChinese, undefined, effectiveGrade ?? undefined, candidateTags),
     );
     const parsed: ParsedQuestion = {
         questionText: input.questionText,
@@ -181,7 +193,7 @@ export async function analyzeQuestionTextForUser(input: QuestionTextAnalysisInpu
         requiresImage: false,
         difficultyStars: result.difficultyStars ?? null,
         questionType: result.questionType ?? null,
-        gradeSemester: user ? resolveQuestionGrade(user, { recognizedGradeSemester: result.gradeSemester }, getAppTimeZone()) : result.gradeSemester ?? null,
+        gradeSemester: explicitGrade ?? (user ? resolveQuestionGrade(user, { recognizedGradeSemester: result.gradeSemester }, getAppTimeZone()) : result.gradeSemester ?? null),
     };
     const validation = ParsedQuestionSchema.safeParse(parsed);
     if (!validation.success) throw new Error('AI_RESPONSE_ERROR');

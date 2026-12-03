@@ -12,6 +12,7 @@ export type QuestionSaveFailureStage = 'save' | 'grade';
 export type QuestionSaveFailureCode =
     | 'QUESTION_SAVE_INVALID_INPUT'
     | 'QUESTION_SAVE_INVALID_PAPER_LEVEL'
+    | 'QUESTION_SAVE_ARITHMETIC_ERROR'
     | 'QUESTION_SAVE_GRADE_FAILED'
     | 'QUESTION_SAVE_INVALID_JSON'
     | 'QUESTION_SAVE_SCHEMA_MISMATCH'

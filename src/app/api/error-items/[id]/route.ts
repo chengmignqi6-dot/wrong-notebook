@@ -1,9 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Prisma } from "@prisma/client";
-import { forbidden, notFound, badRequest, validationError, internalError } from "@/lib/api-errors";
+import { forbidden, notFound, badRequest, validationError, internalError, createErrorResponse } from "@/lib/api-errors";
+import { ErrorCode } from "@/lib/error-codes";
 import { withUser } from "@/lib/api-handler";
 import type { AuthenticatedContext } from "@/lib/api-handler";
+import { getAppTimeZone } from "@/lib/config";
 import { createLogger } from "@/lib/logger";
 import { resolveOrCreateTags, inferTagScope } from "@/lib/tags/tag-resolver";
 import { normalizeMistakeStatusForSave } from "@/lib/question/mistake-status";
@@ -11,6 +13,8 @@ import { getDefaultPaperLevelGroupId } from "@/lib/paper-level";
 import { isValidFigureAlign, isValidFigureScale } from "@/lib/figure-scale";
 import { updateErrorItemSchema } from "@/lib/schemas/error-items";
 import { normalizeQuestionType } from "@/lib/question/question-type";
+import { getErrorItemReviewPlan } from "@/lib/review-schedule-server";
+import { sanitizeWrongAnswerText, validateQuestionArithmetic } from "@/lib/ai/fact-check";
 
 const logger = createLogger('api:error-items:id');
 
@@ -39,7 +43,19 @@ export const GET = withUser(async (_req: Request, { user, params }: RouteContext
             return forbidden("Not authorized to access this item");
         }
 
-        return NextResponse.json(errorItem);
+        const reviewSchedule = await getErrorItemReviewPlan(
+            errorItem.id,
+            user.id,
+            errorItem.createdAt,
+            getAppTimeZone(),
+        );
+
+        return NextResponse.json({
+            ...errorItem,
+            reviewStage: reviewSchedule.reviewStage,
+            nextReviewAt: reviewSchedule.nextReviewAt,
+            isReviewDue: reviewSchedule.isReviewDue,
+        });
     } catch (error) {
         logger.error({ error }, 'Error fetching item');
         return internalError("Failed to fetch error item");
@@ -115,10 +131,29 @@ export const PUT = withUser(async (req: Request, { user, params }: RouteContext 
             const defaultPaperLevel = await getDefaultPaperLevelGroupId(user.id, difficultyStars);
             if (defaultPaperLevel) updateData.paperLevel = defaultPaperLevel;
         }
+        // 事实验算：解析或错因分析中包含明显算术错误时阻止落库
+        const arithmeticMismatches = validateQuestionArithmetic({
+            analysis: analysis !== undefined ? analysis : undefined,
+            mistakeAnalysis: mistakeAnalysis !== undefined ? mistakeAnalysis : undefined,
+        });
+        if (arithmeticMismatches.length > 0) {
+            return createErrorResponse(
+                "QUESTION_SAVE_ARITHMETIC_ERROR",
+                400,
+                ErrorCode.VALIDATION_ERROR,
+                { mismatches: arithmeticMismatches },
+            );
+        }
+
+        const effectiveQuestionText = questionText !== undefined ? questionText : errorItem.questionText;
+        const sanitizedWrongAnswer = wrongAnswerText !== undefined
+            ? sanitizeWrongAnswerText(wrongAnswerText, effectiveQuestionText)
+            : undefined;
+
         if (questionText !== undefined) updateData.questionText = questionText;
         if (answerText !== undefined) updateData.answerText = answerText;
         if (analysis !== undefined) updateData.analysis = analysis;
-        if (wrongAnswerText !== undefined) updateData.wrongAnswerText = wrongAnswerText || null;
+        if (sanitizedWrongAnswer !== undefined) updateData.wrongAnswerText = sanitizedWrongAnswer;
         if (mistakeAnalysis !== undefined) updateData.mistakeAnalysis = mistakeAnalysis || null;
         if (subjectId !== undefined) {
             // 验证目标错题本存在且属于该用户
@@ -129,7 +164,7 @@ export const PUT = withUser(async (req: Request, { user, params }: RouteContext 
             updateData.subjectId = subjectId === "" ? null : subjectId;
         }
         if (mistakeStatus !== undefined || wrongAnswerText !== undefined || mistakeAnalysis !== undefined) {
-            const nextWrongAnswerText = wrongAnswerText !== undefined ? wrongAnswerText : errorItem.wrongAnswerText;
+            const nextWrongAnswerText = sanitizedWrongAnswer !== undefined ? sanitizedWrongAnswer : errorItem.wrongAnswerText;
             // 只改错因分析或错误解答时沿用原作答状态
             updateData.mistakeStatus = normalizeMistakeStatusForSave(
                 mistakeStatus !== undefined ? mistakeStatus : errorItem.mistakeStatus,
@@ -153,8 +188,8 @@ export const PUT = withUser(async (req: Request, { user, params }: RouteContext 
                         ? JSON.parse(knowledgePoints)
                         : [];
 
-                // 推断学科和标签体系
-                const { subjectKey, tagSet } = inferTagScope(errorItem.subject);
+                // 推断学科、学段和标签体系
+                const { subjectKey, tagSet, stage } = inferTagScope(errorItem.subject);
 
                 // gradeSemester 上下文取法保持原逻辑：请求中提供的优先，否则用错题已有的
                 const contextGrade = gradeSemester !== undefined ? gradeSemester : errorItem.gradeSemester;
@@ -165,6 +200,7 @@ export const PUT = withUser(async (req: Request, { user, params }: RouteContext 
                     subjectKey,
                     tagSet,
                     gradeSemester: contextGrade,
+                    stage,
                 });
 
                 // 更新标签关联: 先断开所有，再连接新的

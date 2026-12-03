@@ -45,7 +45,12 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
             gradeSemester
         }, 'Reanswer request received');
 
-        // 指定了错题本时，知识点只能从该错题本学段 + 学科下的全部标签中选择
+        // 新录入的文字题遵循账户规则，已有题目的重新解题沿用其手工年级。
+        const gradeProfile = forImport === true
+            ? user : null;
+        const targetGrade = gradeSemester ?? (gradeProfile ? getFixedQuestionGrade(gradeProfile, getAppTimeZone()) : undefined);
+
+        // 指定了错题本时，知识点只能从该错题本学段 + 学科（结合年级收窄）的标签中选择
         let candidateTags: CandidateTags | undefined;
         if (subjectId) {
             const notebook = await prisma.subject.findFirst({
@@ -53,7 +58,7 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
                 select: { name: true, stage: true, subjectKey: true, tagSet: true },
             });
             if (notebook) {
-                candidateTags = await getNotebookCandidateTags(resolveNotebookScope(notebook), notebook.tagSet || 'default', user.id);
+                candidateTags = await getNotebookCandidateTags(resolveNotebookScope(notebook), notebook.tagSet || 'default', user.id, targetGrade ?? null);
             }
         }
 
@@ -61,10 +66,6 @@ async function handlePost(req: Request, { user }: AuthenticatedContext) {
         if (limited) return limited;
 
         const aiService = await getAIService({ userId: user.id, kind: 'reanswer' });
-        // 新录入的文字题遵循账户规则，已有题目的重新解题沿用其手工年级。
-        const gradeProfile = forImport === true
-            ? user : null;
-        const targetGrade = gradeSemester ?? (gradeProfile ? getFixedQuestionGrade(gradeProfile, getAppTimeZone()) : undefined);
 
         // 根据是否有图片选择不同的重新解题方式
         const result = await trackBackgroundTask(

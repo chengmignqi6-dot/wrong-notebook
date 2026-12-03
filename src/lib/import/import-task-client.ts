@@ -25,6 +25,7 @@ export interface CreateImportTaskInput {
     language: "zh" | "en";
     subjectId?: string | null;
     targetSubjectId?: string | null;
+    gradeSemester?: string | null;
     paperLevel?: string | null;
     source?: string | null;
     /** 批量框选始终直接入库 */
@@ -54,6 +55,7 @@ export async function createImportTask(input: CreateImportTaskInput, clientReque
                 clientRequestId,
                 subjectId: input.subjectId || undefined,
                 targetSubjectId: input.targetSubjectId || undefined,
+                gradeSemester: input.gradeSemester?.trim() || undefined,
                 paperLevel: input.paperLevel || undefined,
             }, { timeout: UPLOAD_TIMEOUT_MS });
             notifyImportTasksChanged();

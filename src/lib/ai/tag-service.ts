@@ -10,6 +10,26 @@ import { isGradeInStage, SUBJECT_DISPLAY_NAMES, type NotebookScope, type Noteboo
 
 const logger = createLogger('ai:tag-service');
 
+/** 将年级学期名称解析为可比较的半学年序号（一年级上=2, 一年级=3, 一年级下=3 ... 高三下=25），无法识别返回 null */
+export function parseGradeSemesterRank(name: string | null | undefined): number | null {
+    if (!name) return null;
+    const trimmed = name.trim();
+    const primaryMap: Record<string, number> = { '一': 1, '二': 2, '三': 3, '四': 4, '五': 5, '六': 6, '七': 7, '八': 8, '九': 9 };
+    const m1 = trimmed.match(/^([一二三四五六七八九])年级(上|下)?/);
+    if (m1) {
+        const g = primaryMap[m1[1]];
+        const sem = m1[2] === '上' ? 0 : 1;
+        return g * 2 + sem;
+    }
+    const m2 = trimmed.match(/^高([一二三])(上|下)?/);
+    if (m2) {
+        const g = m2[1] === '一' ? 10 : m2[1] === '二' ? 11 : 12;
+        const sem = m2[2] === '上' ? 0 : 1;
+        return g * 2 + sem;
+    }
+    return null;
+}
+
 /**
  * 从数据库获取指定年级的数学标签
  * @param grade - 年级 (1-6:小学, 7-9:初中, 10-12:高中) 或 null
@@ -18,26 +38,26 @@ const logger = createLogger('ai:tag-service');
  */
 export async function getMathTagsFromDB(grade: GradeLevel | null, tagSet: string = 'default'): Promise<string[]> {
     const gradeToSemesterMap: Record<number, string[]> = {
-        1: ['一年级'],
-        2: ['二年级'],
-        3: ['三年级'],
-        4: ['四年级'],
-        5: ['五年级'],
-        6: ['六年级'],
-        7: ['七年级上', '七年级下'],
-        8: ['八年级上', '八年级下'],
-        9: ['九年级上', '九年级下'],
-        10: ['高一上', '高一下'],
-        11: ['高二上', '高二下'],
-        12: ['高三上', '高三下', '高三'],
+        1: ['一年级', '一年级上', '一年级下'],
+        2: ['二年级', '二年级上', '二年级下'],
+        3: ['三年级', '三年级上', '三年级下'],
+        4: ['四年级', '四年级上', '四年级下'],
+        5: ['五年级', '五年级上', '五年级下'],
+        6: ['六年级', '六年级上', '六年级下'],
+        7: ['七年级', '七年级上', '七年级下'],
+        8: ['八年级', '八年级上', '八年级下'],
+        9: ['九年级', '九年级上', '九年级下'],
+        10: ['高一', '高一上', '高一下'],
+        11: ['高二', '高二上', '高二下'],
+        12: ['高三', '高三上', '高三下'],
     };
 
     // 确定要查询的年级学期
     const semesterNames: string[] = [];
 
     if (!grade) {
-        // 无年级信息，返回初中和高中全部标签（与以往行为一致，不含小学）
-        for (let g = 7; g <= 12; g++) {
+        // 无年级信息时返回全部 1~12 年级标签（包含小学，避免小学题被迫匹配初高中标签）
+        for (let g = 1; g <= 12; g++) {
             semesterNames.push(...gradeToSemesterMap[g]);
         }
     } else if (grade <= 6) {
@@ -149,9 +169,15 @@ export async function getTagsFromDB(subject: string, tagSet: string = 'default')
 }
 
 /**
- * 获取某学科、某学段、某标签体系下的全部知识点（该学段所有年级节点下的叶子标签，按名称去重，保持标签库顺序）
+ * 获取某学科、某学段、某标签体系下的全部知识点（该学段所有年级节点下的叶子标签，按名称去重，保持标签库顺序）。
+ * 若提供 maxGradeSemester 且该年级属于当前学段，则按累进规则收窄到 ≤ 当前年级的节点；若收窄后为空则回退到整学段。
  */
-export async function getScopeTagsFromDB(subject: NotebookSubject, stage: NotebookStage, tagSet: string = 'default'): Promise<string[]> {
+export async function getScopeTagsFromDB(
+    subject: NotebookSubject,
+    stage: NotebookStage,
+    tagSet: string = 'default',
+    maxGradeSemester?: string | null,
+): Promise<string[]> {
     try {
         const tags = await prisma.knowledgeTag.findMany({
             where: { subject, isSystem: true, tagSet },
@@ -168,18 +194,39 @@ export async function getScopeTagsFromDB(subject: NotebookSubject, stage: Notebo
             }
         }
 
-        const names = new Set<string>();
-        const collect = (tag: (typeof tags)[number]) => {
-            const kids = children.get(tag.id);
-            if (!kids?.length) {
-                names.add(tag.name);
-                return;
-            }
-            kids.forEach(collect);
+        const collectFromRoots = (roots: typeof tags): string[] => {
+            const names = new Set<string>();
+            const collect = (tag: (typeof tags)[number]) => {
+                const kids = children.get(tag.id);
+                if (!kids?.length) {
+                    names.add(tag.name);
+                    return;
+                }
+                kids.forEach(collect);
+            };
+            roots.forEach(collect);
+            return Array.from(names);
         };
+
         // 年级节点只是分类，没有子节点时（如尚无知识点的「大一」）不能当成知识点
-        tags.filter((tag) => !tag.parentId && isGradeInStage(tag.name, stage) && children.has(tag.id)).forEach(collect);
-        return Array.from(names);
+        const stageRoots = tags.filter((tag) => !tag.parentId && isGradeInStage(tag.name, stage) && children.has(tag.id));
+        if (maxGradeSemester && isGradeInStage(maxGradeSemester, stage)) {
+            const maxRank = parseGradeSemesterRank(maxGradeSemester);
+            if (maxRank !== null) {
+                const narrowedRoots = stageRoots.filter((root) => {
+                    const rank = parseGradeSemesterRank(root.name);
+                    // 兼容仅按学年命名的节点（如「三年级」rank=7）匹配「三年级上」（rank=6）
+                    if (rank === null) return false;
+                    if (!/[上下]$/.test(root.name)) {
+                        return Math.floor(rank / 2) <= Math.floor(maxRank / 2);
+                    }
+                    return rank <= maxRank;
+                });
+                const narrowed = collectFromRoots(narrowedRoots);
+                if (narrowed.length > 0) return narrowed;
+            }
+        }
+        return collectFromRoots(stageRoots);
     } catch (error) {
         logger.error({ error, subject, stage, tagSet }, 'getScopeTagsFromDB error');
         return [];
@@ -223,9 +270,14 @@ export async function getUserScopeTagsFromDB(subject: NotebookSubject, stage: No
  * 错题本学段 + 学科 + 标签体系对应的候选知识点（直接交给 AI，不再按年级计算范围）。
  * 该学段没有内置课程知识点时（如大学）标记 allowCustom，并把该错题本已有的用户标签作为优先复用清单。
  */
-export async function getNotebookCandidateTags(scope: NotebookScope, tagSet: string = 'default', userId?: string): Promise<CandidateTags | undefined> {
+export async function getNotebookCandidateTags(
+    scope: NotebookScope,
+    tagSet: string = 'default',
+    userId?: string,
+    gradeSemester?: string | null,
+): Promise<CandidateTags | undefined> {
     if (!scope.subject) return undefined;
-    const systemTags = await getScopeTagsFromDB(scope.subject, scope.stage, tagSet);
+    const systemTags = await getScopeTagsFromDB(scope.subject, scope.stage, tagSet, gradeSemester);
     const allowCustom = systemTags.length === 0;
     const tags = allowCustom && userId
         ? await getUserScopeTagsFromDB(scope.subject, scope.stage, tagSet, userId)

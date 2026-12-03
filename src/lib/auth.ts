@@ -103,8 +103,8 @@ export const authOptions: NextAuthOptions = {
             }
         })
     ],
-    // Enable debug messages in the console
-    debug: true,
+    // 生产环境关闭 NextAuth debug 日志，避免每次请求刷写大量调试输出
+    debug: process.env.NODE_ENV !== "production",
     logger: {
         error(code, metadata) {
             logger.error({ code, metadata }, 'NextAuth error');

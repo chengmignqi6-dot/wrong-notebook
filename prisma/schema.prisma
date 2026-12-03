@@ -439,6 +439,7 @@ model ImportTask {
   language        String    @default("zh")
   subjectId       String?   // 识别时参考的错题本（决定候选知识点）
   targetSubjectId String?   // 固定放入的错题本；为空时按识别学科匹配或在校对页选择
+  gradeSemester   String?   // 录入前预选的年级学期
   paperLevel      String?   // 指定的卷别分组
   imageData       String    // 压缩后的题目图片（data URL），入库后清空，原图保存在错题中
   source          String?   // 错题来源（如「期中试卷」），入库时写入错题
@@ -480,6 +481,7 @@ model ImportBatch {
   language        String    @default("zh")
   subjectId       String?
   targetSubjectId String?
+  gradeSemester   String?   // 录入前预选的年级学期
   paperLevel      String?
   sourceText      String?   // 原始文字
   imageData       String    @default("") // 整页图片（data URL）

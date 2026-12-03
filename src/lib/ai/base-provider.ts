@@ -333,10 +333,18 @@ export abstract class BaseAIProvider implements AIService {
 
     async gradeAnswer(input: AnswerGradingInput): Promise<AnswerGradingResult> {
         const prompt = generateGradingRequest(input);
-        logger.info({ provider: this.providerName }, 'Answer Grading Request');
+        logger.info({ provider: this.providerName, hasImage: Boolean(input.userAnswerImageBase64) }, 'Answer Grading Request');
 
         try {
-            const text = await this.run({ task: 'grading', system: prompt.system, user: prompt.user });
+            let image: { base64: string; mimeType: string } | undefined;
+            if (input.userAnswerImageBase64?.trim()) {
+                const raw = input.userAnswerImageBase64.trim();
+                const match = raw.match(/^data:([^;]+);base64,(.+)$/);
+                image = match
+                    ? { mimeType: match[1], base64: match[2] }
+                    : { mimeType: input.userAnswerMimeType || 'image/png', base64: raw };
+            }
+            const text = await this.run({ task: 'grading', system: prompt.system, user: prompt.user, image });
             logger.debug({ rawResponse: text }, 'Grading AI raw response');
             return parseAnswerGrading(text);
         } catch (error) {

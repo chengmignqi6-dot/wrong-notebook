@@ -486,7 +486,7 @@ describe('/api/reanswer', () => {
             expect(scopeMocks.findFirst).toHaveBeenCalledWith(expect.objectContaining({
                 where: { id: 'nb-1', userId: 'user-1' },
             }));
-            expect(scopeMocks.getNotebookCandidateTags).toHaveBeenCalledWith({ stage: 'primary', subject: 'math' }, 'default', 'user-1');
+            expect(scopeMocks.getNotebookCandidateTags).toHaveBeenCalledWith({ stage: 'primary', subject: 'math' }, 'default', 'user-1', null);
             expect(mocks.mockAIService.reanswerQuestion.mock.calls[0][5]).toEqual(candidateTags);
         });
 

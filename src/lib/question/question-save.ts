@@ -23,6 +23,7 @@ import type { QuestionSaveOrigin } from "@/lib/question/question-save-hooks";
 import { QUESTION_SAVE_HOOKS } from "@/lib/question/question-save-hooks";
 import { getErrorMessage } from "@/lib/error-message";
 import { normalizeQuestionType } from "@/lib/question/question-type";
+import { sanitizeWrongAnswerText, validateQuestionArithmetic } from "@/lib/ai/fact-check";
 import { findDuplicateQuestion, recordDuplicateQuestion, runQuestionImportTransaction } from "@/lib/question/question-deduplication";
 import { MAX_FIGURE_SVG_LENGTH, sanitizeFigureSvg } from "@/lib/figure-svg";
 import { MAX_FIGURE_IMAGE_LENGTH, sanitizeFigureImage } from "@/lib/figure-image";
@@ -130,6 +131,22 @@ async function saveQuestionInner(user: User, body: ImportQuestionInput, options:
     } = body;
     // 题型规范化：无法识别时存 null
     const questionType = normalizeQuestionType(body.questionType);
+    // 事实验算：解析或错因分析中包含明显算术错误时阻止落库
+    const arithmeticMismatches = validateQuestionArithmetic({ analysis, mistakeAnalysis });
+    if (arithmeticMismatches.length > 0) {
+        return {
+            ok: false,
+            error: {
+                code: 'QUESTION_SAVE_ARITHMETIC_ERROR',
+                stage: 'save',
+                status: 400,
+                errorCode: 'VALIDATION_ERROR',
+                details: { mismatches: arithmeticMismatches },
+            },
+        };
+    }
+    // 错答清洗：占位词或误塞入的题干原文均置为 null
+    const sanitizedWrongAnswerText = sanitizeWrongAnswerText(wrongAnswerText, questionText);
     // 配图 SVG 入库前再净化一次，无效时丢弃
     const figureSvg = sanitizeFigureSvg(body.figureSvg);
     const figureImage = sanitizeFigureImage(body.figureImage);
@@ -204,10 +221,10 @@ async function saveQuestionInner(user: User, body: ImportQuestionInput, options:
         // 处理知识点标签（限定在当前错题本的标签体系内）
         const tagNames: string[] = Array.isArray(knowledgePoints) ? knowledgePoints : [];
 
-        // 推断学科与标签体系（与新增错题时一致）
+        // 推断学科、学段与标签体系（与新增错题时一致）
         const subject = await tx.subject.findUnique({ where: { id: subjectId || '' } });
-        const { subjectKey, tagSet } = inferTagScope(subject);
-        logger.debug({ subjectId, subjectName: subject?.name, subjectKey }, 'Subject inferred');
+        const { subjectKey, tagSet, stage } = inferTagScope(subject);
+        logger.debug({ subjectId, subjectName: subject?.name, subjectKey, stage }, 'Subject inferred');
 
         const tagConnections = await resolveOrCreateTags(tx, {
             userId: user.id,
@@ -215,6 +232,7 @@ async function saveQuestionInner(user: User, body: ImportQuestionInput, options:
             subjectKey,
             tagSet,
             gradeSemester: finalGradeSemester,
+            stage,
         });
 
         logger.info({ tagNames, tagConnectionsCount: tagConnections.length }, 'Creating ErrorItem with tags');
@@ -231,9 +249,9 @@ async function saveQuestionInner(user: User, body: ImportQuestionInput, options:
                     questionText,
                     answerText,
                     analysis,
-                    wrongAnswerText: wrongAnswerText || null,
+                    wrongAnswerText: sanitizedWrongAnswerText,
                     mistakeAnalysis: mistakeAnalysis || null,
-                    mistakeStatus: normalizeMistakeStatusForSave(mistakeStatus, wrongAnswerText),
+                    mistakeStatus: normalizeMistakeStatusForSave(mistakeStatus, sanitizedWrongAnswerText),
                     gradeSemester: finalGradeSemester,
                     paperLevel: resolvedPaperLevel,
                     difficultyStars: difficultyStars ?? null,

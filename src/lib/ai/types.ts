@@ -72,6 +72,9 @@ export interface AnswerGradingInput {
     answerText: string;
     analysis?: string | null;
     userAnswer: string;
+    /** 可选：学生手写答题图片（纯 base64 或 data URL） */
+    userAnswerImageBase64?: string;
+    userAnswerMimeType?: string;
     language?: 'zh' | 'en';
 }
 

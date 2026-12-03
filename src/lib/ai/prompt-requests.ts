@@ -97,10 +97,16 @@ export function generateGradeRecognitionRequest(questionText: string): PromptReq
 }
 
 export function generateGradingRequest(input: AnswerGradingInput): PromptRequest {
+    const hasHandwritingImage = Boolean(input.userAnswerImageBase64?.trim());
     return createPromptRequest(generateGradingPrompt({
         questionText: ref('questionText'), answerText: ref('answerText'), analysis: ref('analysis'),
-        userAnswer: ref('userAnswer'), language: input.language,
-    }), { ...input });
+        userAnswer: ref('userAnswer'), hasHandwritingImage, language: input.language,
+    }), {
+        questionText: input.questionText,
+        answerText: input.answerText,
+        analysis: input.analysis ?? null,
+        userAnswer: input.userAnswer || (hasHandwritingImage ? '（见手写图片）' : ''),
+    });
 }
 
 export function generateMasteryRequest(input: MasteryEvaluationInput): PromptRequest {

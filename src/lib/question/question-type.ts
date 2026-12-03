@@ -96,12 +96,37 @@ const QUESTION_TYPE_ALIASES: Record<string, QuestionType> = {
     填空: "fill_blank",
     填空题: "fill_blank",
     口算: "calculation",
+    口算题: "calculation",
+    笔算: "calculation",
+    笔算题: "calculation",
+    竖式: "calculation",
+    竖式计算: "calculation",
+    竖式计算题: "calculation",
+    列竖式计算: "calculation",
+    列式计算: "calculation",
+    列式计算题: "calculation",
+    看图列式: "calculation",
+    看图列式计算: "calculation",
+    脱式计算: "calculation",
+    递等式计算: "calculation",
+    混合运算: "calculation",
+    简便计算: "calculation",
+    估算: "calculation",
+    估算题: "calculation",
+    直接写得数: "calculation",
     计算: "calculation",
     计算题: "calculation",
+    计算题型: "calculation",
     解答: "solution",
     解答题: "solution",
+    解决问题: "solution",
     应用: "solution",
     应用题: "solution",
+    应用题型: "solution",
+    综合应用: "solution",
+    综合应用题: "solution",
+    问答: "solution",
+    问答题: "solution",
     证明: "solution",
     证明题: "solution",
     简答: "solution",
@@ -124,5 +149,8 @@ export function normalizeQuestionType(value: unknown): QuestionType | null {
     if (typeof value !== "string") return null;
     const key = value.trim().toLowerCase();
     if (!key) return null;
-    return QUESTION_TYPE_ALIASES[key] ?? null;
+    if (QUESTION_TYPE_ALIASES[key]) return QUESTION_TYPE_ALIASES[key];
+    // 兼容带多余空格/标点（如 "笔算 题"、"应用题。"）
+    const compact = key.replace(/[\s，,。\.：:、（）()【】\[\]]+/g, "");
+    return QUESTION_TYPE_ALIASES[compact] ?? null;
 }
