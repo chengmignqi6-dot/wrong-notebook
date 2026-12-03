@@ -12,8 +12,8 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -55,80 +55,91 @@
 :root,
 .exam-sheet {
   color-scheme: light;
-  --radius: 0.75rem;
-  /* 品牌色取自应用图标的靛蓝，背景带一点冷色调，卡片保持纯白以形成层次 */
-  --background: oklch(0.982 0.004 264);
-  --foreground: oklch(0.21 0.02 264);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.21 0.02 264);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.21 0.02 264);
-  --primary: oklch(0.52 0.2 268);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.955 0.012 268);
-  --secondary-foreground: oklch(0.3 0.06 268);
-  --muted: oklch(0.96 0.006 264);
-  --muted-foreground: oklch(0.52 0.02 264);
-  --accent: oklch(0.95 0.025 268);
-  --accent-foreground: oklch(0.36 0.12 268);
-  --destructive: oklch(0.577 0.245 27.325);
-  --success: oklch(0.6 0.15 155);
-  --warning: oklch(0.72 0.16 70);
-  --border: oklch(0.915 0.008 264);
-  --input: oklch(0.9 0.01 264);
-  --ring: oklch(0.6 0.17 268);
-  --chart-1: oklch(0.55 0.2 268);
-  --chart-2: oklch(0.65 0.15 185);
-  --chart-3: oklch(0.7 0.17 50);
-  --chart-4: oklch(0.6 0.2 320);
-  --chart-5: oklch(0.75 0.15 90);
-  --chart-6: oklch(0.6 0.18 150);
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.52 0.2 268);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.95 0.025 268);
-  --sidebar-accent-foreground: oklch(0.36 0.12 268);
-  --sidebar-border: oklch(0.915 0.008 264);
-  --sidebar-ring: oklch(0.6 0.17 268);
+  --radius: 1rem;
+  /* 学习机级双层暖纸护眼配色（对标小猿学练机 / 讯飞 T20 Pro 8–12 岁段） */
+  --background: #F6F2E9;
+  --foreground: #26241F;
+  --card: #FFFEFA;
+  --card-foreground: #26241F;
+  --popover: #FFFEFA;
+  --popover-foreground: #26241F;
+  /* 唯一品牌强调色：暖橙红 */
+  --primary: #EE5A2A;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F2ECE0;
+  --secondary-foreground: #3B3730;
+  --muted: #F3EDE2;
+  --muted-foreground: #6E6960;
+  --accent: #FDEDE3;
+  --accent-foreground: #C84319;
+  --destructive: #D2543B;
+  --success: #2E9E76;
+  --warning: #D4922A;
+  --border: #E8E1D3;
+  --input: #E2DAC9;
+  --ring: #EE5A2A;
+  /* 掌握度四级色带（薄弱 → 合格 → 良好 → 精通） */
+  --mastery-weak: #EF6038;
+  --mastery-pass: #F2B23C;
+  --mastery-good: #8CC47A;
+  --mastery-mastered: #2E9E76;
+  --chart-1: #EE5A2A;
+  --chart-2: #2E9E76;
+  --chart-3: #F2B23C;
+  --chart-4: #6FA3C2;
+  --chart-5: #8A82BC;
+  --chart-6: #CE8570;
+  --sidebar: #FFFDF8;
+  --sidebar-foreground: #26241F;
+  --sidebar-primary: #26241F;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #FDEDE3;
+  --sidebar-accent-foreground: #C84319;
+  --sidebar-border: #E8E1D3;
+  --sidebar-ring: #EE5A2A;
 }
 
 @media screen {
   .dark {
-    --background: oklch(0.16 0.015 264);
-    --foreground: oklch(0.97 0.005 264);
-    --card: oklch(0.21 0.018 264);
-    --card-foreground: oklch(0.97 0.005 264);
-    --popover: oklch(0.21 0.018 264);
-    --popover-foreground: oklch(0.97 0.005 264);
-    --primary: oklch(0.68 0.16 268);
-    --primary-foreground: oklch(0.16 0.015 264);
-    --secondary: oklch(0.27 0.02 264);
-    --secondary-foreground: oklch(0.97 0.005 264);
-    --muted: oklch(0.27 0.02 264);
-    --muted-foreground: oklch(0.72 0.02 264);
-    --accent: oklch(0.3 0.04 268);
-    --accent-foreground: oklch(0.97 0.005 264);
-    --destructive: oklch(0.704 0.191 22.216);
-    --success: oklch(0.7 0.15 155);
-    --warning: oklch(0.78 0.15 70);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.6 0.12 268);
-    --chart-1: oklch(0.68 0.16 268);
-    --chart-2: oklch(0.7 0.15 185);
-    --chart-3: oklch(0.75 0.16 50);
-    --chart-4: oklch(0.68 0.2 320);
-    --chart-5: oklch(0.8 0.15 90);
-    --chart-6: oklch(0.72 0.15 155);
-    --sidebar: oklch(0.21 0.018 264);
-    --sidebar-foreground: oklch(0.97 0.005 264);
-    --sidebar-primary: oklch(0.68 0.16 268);
-    --sidebar-primary-foreground: oklch(0.97 0.005 264);
-    --sidebar-accent: oklch(0.3 0.04 268);
-    --sidebar-accent-foreground: oklch(0.97 0.005 264);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.6 0.12 268);
+    /* 夜间护眼暖墨暗色模式 */
+    --background: #1A1916;
+    --foreground: #F4EFE6;
+    --card: #23211D;
+    --card-foreground: #F4EFE6;
+    --popover: #23211D;
+    --popover-foreground: #F4EFE6;
+    --primary: #F27244;
+    --primary-foreground: #1A1916;
+    --secondary: #2E2B25;
+    --secondary-foreground: #F4EFE6;
+    --muted: #2C2924;
+    --muted-foreground: #A8A095;
+    --accent: #3A2A22;
+    --accent-foreground: #FFB093;
+    --destructive: #E46C55;
+    --success: #3BB388;
+    --warning: #E5B24C;
+    --border: rgba(244, 239, 230, 0.11);
+    --input: rgba(244, 239, 230, 0.16);
+    --ring: #F27244;
+    --mastery-weak: #F27244;
+    --mastery-pass: #F2BC52;
+    --mastery-good: #8CC47A;
+    --mastery-mastered: #3BB388;
+    --chart-1: #F27244;
+    --chart-2: #3BB388;
+    --chart-3: #F2BC52;
+    --chart-4: #7DB2D1;
+    --chart-5: #9D96CC;
+    --chart-6: #D99580;
+    --sidebar: #201E1A;
+    --sidebar-foreground: #F4EFE6;
+    --sidebar-primary: #F27244;
+    --sidebar-primary-foreground: #1A1916;
+    --sidebar-accent: #3A2A22;
+    --sidebar-accent-foreground: #FFB093;
+    --sidebar-border: rgba(244, 239, 230, 0.11);
+    --sidebar-ring: #F27244;
   }
 }
 
@@ -138,19 +149,122 @@
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground font-sans;
     -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    letter-spacing: -0.008em;
   }
 }
 
-/* 移动端底部导航与系统安全区之间的留白 */
+/* Apple HIG 柔和双层弥散阴影（适配暖纸浅色与暖墨深色） */
+.shadow-apple {
+  box-shadow: 0 1px 2px rgba(38, 36, 31, 0.04), 0 8px 24px -12px rgba(38, 36, 31, 0.09);
+}
+
+.shadow-apple-hover {
+  box-shadow: 0 2px 6px rgba(38, 36, 31, 0.06), 0 14px 32px -14px rgba(38, 36, 31, 0.14);
+}
+
+.dark .shadow-apple {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 24px -12px rgba(0, 0, 0, 0.45);
+}
+
+.dark .shadow-apple-hover {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35), 0 14px 32px -12px rgba(0, 0, 0, 0.55);
+}
+
+/* 移动端与 iPad 全面屏安全区留白 */
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
+.pt-safe {
+  padding-top: env(safe-area-inset-top);
+}
+
+.pl-safe {
+  padding-left: env(safe-area-inset-left);
+}
+
+/* iPad / 触控屏横向平滑滚动条隐藏 */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* 防止 iPadOS Safari 手写或快速连点触发系统长按菜单与文本选中 */
+.ipad-canvas-surface {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
 /* 固定底部导航不会遮住页面最后一段内容，并兼容带 Home Indicator 的设备。 */
 .pb-mobile-nav {
-  padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+  padding-bottom: calc(4.25rem + env(safe-area-inset-bottom));
+}
+
+/*
+ * 克制 Aha-Moment 微动效原语（严格 <= 300ms，仅用于三大里程碑节点：
+ * 今日复习清空 / 首个知识点从薄弱变精通 / 连续学习满 7 天）。
+ * 录题、做题、批改等高频流程不使用以下动效。
+ */
+@keyframes aha-settle {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aha-badge-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes aha-glow-once {
+  0% {
+    box-shadow: 0 0 0 0 rgba(46, 158, 118, 0.28);
+  }
+  100% {
+    box-shadow: 0 0 0 6px rgba(46, 158, 118, 0);
+  }
+}
+
+.aha-settle {
+  animation: aha-settle 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aha-badge-pop {
+  animation: aha-badge-pop 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.aha-glow-once {
+  animation: aha-glow-once 280ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aha-settle,
+  .aha-badge-pop,
+  .aha-glow-once {
+    animation: none;
+  }
 }
 
 /* Print Styles for PDF Export */

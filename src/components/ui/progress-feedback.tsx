@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Loader2 } from "lucide-react";
+import { Check, Loader2 } from "lucide-react";
 import { Progress } from "@/components/ui/progress";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { estimateSingleTaskEta, formatEtaText } from "@/lib/import/import-eta";
 import { cn } from "@/lib/utils";
 import { useIsClient } from "@/lib/hooks/use-is-client";
 
@@ -25,17 +26,6 @@ interface ProgressFeedbackProps {
 
 type ActiveProgressStatus = Exclude<ProgressStatus, 'idle'>;
 type ActiveProgressFeedbackProps = Omit<ProgressFeedbackProps, 'status'> & { status: ActiveProgressStatus };
-
-// 按处理阶段估算整体流程位置，同一阶段内保持固定值。
-const STAGE_ESTIMATES: Record<ActiveProgressStatus, number> = {
-    reading: 3,
-    converting: 6,
-    compressing: 10,
-    uploading: 20,
-    analyzing: 50,
-    processing: 85,
-    saving: 95,
-};
 
 function formatElapsedTime(seconds: number): string {
     const parts = [Math.floor(seconds / 60) % 60, seconds % 60];
@@ -59,7 +49,7 @@ function formatStageDuration(ms: number): string {
 }
 
 function ActiveProgressFeedback({ status, message, className, completed }: ActiveProgressFeedbackProps) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const [startedAt] = useState(() => Date.now());
     const [elapsedSeconds, setElapsedSeconds] = useState(0);
 
@@ -70,31 +60,57 @@ function ActiveProgressFeedback({ status, message, className, completed }: Activ
         return () => clearInterval(timer);
     }, [startedAt]);
 
-    const progress = STAGE_ESTIMATES[status];
-    const estimateLabel = t.common.progress.estimated.replace('{percent}', String(progress));
+    const eta = estimateSingleTaskEta(status, elapsedSeconds);
+    const estimateLabel = t.common.progress.estimated.replace('{percent}', String(eta.percent));
+    const etaText = formatEtaText(eta.remainingSeconds, language === "en" ? "en" : "zh");
+    const steps = language === "en"
+        ? ["Prepare photo", "AI analysis", "Save"]
+        : ["准备照片", "AI 识题解析", "整理保存"];
 
     return (
         <div className={cn(
             "fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm",
             className
         )}>
-            <div className="w-full max-w-md p-6 space-y-6 bg-card rounded-lg border shadow-lg mx-4">
+            <div className="mx-4 w-full max-w-md space-y-5 rounded-[20px] border border-border/80 bg-card p-6 shadow-apple-lg">
                 <div className="flex flex-col items-center justify-center space-y-4 text-center">
-                    <div className="relative">
-                        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-                        <div className="absolute inset-0 flex items-center justify-center">
-                            {/* Optional: Add an icon inside the spinner if needed */}
-                        </div>
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/10 text-primary">
+                        <Loader2 className="h-6 w-6 animate-spin" />
                     </div>
 
-                    <div className="space-y-2 w-full">
-                        <h3 className="text-lg font-semibold tracking-tight" aria-live="polite">
+                    <div className="w-full space-y-2">
+                        <h3 className="text-[17px] font-semibold tracking-tight text-foreground" aria-live="polite">
                             {message || t.common.progress[status]}
                         </h3>
-                        <Progress value={progress} aria-label={estimateLabel} aria-valuetext={estimateLabel} className="h-2 w-full" />
+                        <p className="text-[13.5px] font-medium text-primary" data-testid="progress-eta">
+                            {etaText}
+                        </p>
+                        <Progress value={eta.percent} aria-label={estimateLabel} aria-valuetext={estimateLabel} className="h-2 w-full" />
                     </div>
 
-                    <div className="flex w-full flex-wrap items-center justify-between gap-2 text-sm text-muted-foreground tabular-nums">
+                    {/* 面向孩子和家长的三步进度可视化 */}
+                    <ol className="grid w-full grid-cols-3 gap-2 text-xs">
+                        {steps.map((label, idx) => {
+                            const done = idx < eta.stepIndex;
+                            const current = idx === eta.stepIndex;
+                            return (
+                                <li
+                                    key={label}
+                                    className={cn(
+                                        "flex items-center justify-center gap-1 rounded-xl px-2 py-1.5 font-medium transition-colors",
+                                        done && "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+                                        current && "bg-primary/10 text-primary",
+                                        !done && !current && "bg-secondary/50 text-muted-foreground",
+                                    )}
+                                >
+                                    {done ? <Check className="h-3.5 w-3.5 shrink-0" /> : <span className="tabular-nums">{idx + 1}.</span>}
+                                    <span className="truncate">{label}</span>
+                                </li>
+                            );
+                        })}
+                    </ol>
+
+                    <div className="flex w-full flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground tabular-nums">
                         <span>{estimateLabel}</span>
                         <span role="timer" aria-live="off">{t.common.progress.elapsed.replace('{time}', formatElapsedTime(elapsedSeconds))}</span>
                     </div>
@@ -105,7 +121,6 @@ function ActiveProgressFeedback({ status, message, className, completed }: Activ
                             ))}
                         </ul>
                     )}
-                    <p className="text-xs text-muted-foreground">{t.common.progress.estimateHint}</p>
                 </div>
             </div>
         </div>

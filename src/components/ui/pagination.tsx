@@ -103,9 +103,9 @@ export function Pagination({
                         ) : (
                             <Button
                                 key={pageNum}
-                                variant={pageNum === page ? "default" : "outline"}
+                                variant={pageNum === page ? "secondary" : "outline"}
                                 size="icon"
-                                className="h-8 w-8"
+                                className={pageNum === page ? "h-8 w-8 border border-foreground bg-foreground text-background hover:bg-foreground/90 tabular-nums" : "h-8 w-8 tabular-nums"}
                                 onClick={() => onPageChange(pageNum)}
                             >
                                 {pageNum}

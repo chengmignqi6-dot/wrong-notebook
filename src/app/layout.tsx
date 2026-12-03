@@ -1,5 +1,4 @@
 import type { Metadata, Viewport } from "next";
-import localFont from "next/font/local";
 import "./globals.css";
 import { Providers } from "@/components/providers";
 import { getAppTimeZone, getQuestionNumbering } from "@/lib/config";
@@ -8,26 +7,16 @@ import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 export const dynamic = 'force-dynamic';
 
-const geistSans = localFont({
-  src: './fonts/Geist-Variable.woff2',
-  variable: "--font-geist-sans",
-  weight: '100 900',
-  display: 'swap',
-});
-
-const geistMono = localFont({
-  src: './fonts/GeistMono-Variable.woff2',
-  variable: "--font-geist-mono",
-  weight: '100 900',
-  display: 'swap',
-});
-
 export const viewport: Viewport = {
-  themeColor: '#4f46e5',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F6F2E9' },
+    { media: '(prefers-color-scheme: dark)', color: '#1A1916' },
+  ],
   width: 'device-width',
   initialScale: 1,
   maximumScale: 1,
   userScalable: false,
+  viewportFit: 'cover',
 };
 
 // 浏览器标题由各页面通过 usePageTitle 设置，这里的 <title> 只作首屏默认值；
@@ -63,7 +52,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className="antialiased"
         suppressHydrationWarning={true}
       >
         <Providers timeZone={getAppTimeZone()} questionNumbering={getQuestionNumbering()}>

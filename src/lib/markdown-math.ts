@@ -64,9 +64,21 @@ function normalizeMathSegment(segment: string): string {
     return math.replace(DOUBLE_ESCAPED_COMMAND, '\\');
 }
 
-/** 公式以外文字的整理：字面 "\n" 转为换行，选择题选项与题干分行，句末换行转为分段 */
+/** 公式以外文字的整理：字面 "\n" 转为换行，裸露的常见 LaTeX 符号兜底渲染，选择题选项与题干分行，句末换行转为分段 */
 function normalizeText(text: string): string {
-    const withNewlines = text.replace(/\\n/g, '\n');
+    // 兜底：若 AI 漏写 $...$ 导致正文中出现裸露的 \times / \div / \frac 等命令，自动转为可读数学符号或行内公式，绝不露出 LaTeX 源码
+    const withSafeBareLatex = text
+        .replace(/\\(?:d|t)?frac\s*\{([^{}]+)\}\s*\{([^{}]+)\}/g, (_m, a: string, b: string) => `$\\frac{${a}}{${b}}$`)
+        .replace(/\\times(?![a-zA-Z])/g, '×')
+        .replace(/\\div(?![a-zA-Z])/g, '÷')
+        .replace(/\\cdot(?![a-zA-Z])/g, '·')
+        .replace(/\\leq?(?![a-zA-Z])/g, '≤')
+        .replace(/\\geq?(?![a-zA-Z])/g, '≥')
+        .replace(/\\neq?(?![a-zA-Z])/g, '≠')
+        .replace(/\\approx(?![a-zA-Z])/g, '≈')
+        .replace(/\\pm(?![a-zA-Z])/g, '±');
+
+    const withNewlines = withSafeBareLatex.replace(/\\n/g, '\n');
     return separateChoiceOptions(withNewlines, '\n\n')
         // 保留已有的空行
         .replace(/\n\n/g, '\n\n###PRESERVE_BREAK###\n\n')
