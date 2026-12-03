@@ -112,7 +112,12 @@ export interface ErrorItem {
 export type ErrorItemSummary = Pick<ErrorItem,
     'id' | 'shortId' | 'seqNo' | 'questionText' | 'mistakeStatus' | 'knowledgePoints' |
     'difficultyStars' | 'masteryStatus' | 'masteryProbability' | 'createdAt' | 'questionType'
-> & { tags?: Pick<Tag, 'name'>[] };
+> & {
+    tags?: Pick<Tag, 'name'>[];
+    /** 列表接口计算的下次复习时间（与 /review 间隔规则同源） */
+    nextReviewAt?: string | null;
+    isReviewDue?: boolean;
+};
 
 /** 打印所需内容，独立于完整详情与列表卡片的数据类型。 */
 export type PrintableErrorItem = ErrorItemSummary & Pick<ErrorItem,
@@ -245,6 +250,8 @@ export type StatsRange = '7d' | '30d' | '6m' | 'all';
 export interface AnalyticsData {
     totalErrors: number;
     newCount: number;
+    /** 按 /review 相同间隔规则计算的到期「待复习」错题数 */
+    dueReviewCount?: number;
     reviewingCount: number;
     masteredCount: number;
     masteryRate: number;
@@ -432,6 +439,9 @@ export interface PracticeHistoryResponse {
     masteryEvaluatedAt: string | null;
     /** 当前用户的已掌握阈值（百分比） */
     masteryThreshold: number;
+    reviewStage?: number;
+    nextReviewAt?: string | null;
+    isReviewDue?: boolean;
     records: PracticeHistoryRecord[];
 }
 

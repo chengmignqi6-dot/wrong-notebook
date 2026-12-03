@@ -9,6 +9,7 @@ import { masteryStatusWhere } from "@/lib/mastery-status";
 import { normalizeMistakeStatus } from "@/lib/question/mistake-status";
 import { parseStatsRange, resolveStatsRange } from "@/lib/stats/stats-range";
 import { resolveStatsSubjectId } from "@/lib/stats/stats-filter";
+import { collectDueReviewItemsFromCandidates } from "@/lib/review-schedule-server";
 import { withUser } from "@/lib/api-handler";
 import type { AuthenticatedContext } from "@/lib/api-handler";
 
@@ -18,8 +19,9 @@ const ANALYTICS_ITEM_BATCH_SIZE = 500;
 async function collectCreatedBucketCounts(
     where: Prisma.ErrorItemWhereInput,
     buckets: { start: Date; end: Date }[],
-): Promise<number[]> {
+): Promise<{ counts: number[]; candidates: { id?: string; createdAt: Date }[] }> {
     const counts = buckets.map(() => 0);
+    const candidates: { id?: string; createdAt: Date }[] = [];
     for (let skip = 0; ; skip += ANALYTICS_ITEM_BATCH_SIZE) {
         const rows = await prisma.errorItem.findMany({
             where,
@@ -29,12 +31,13 @@ async function collectCreatedBucketCounts(
             select: { id: true, createdAt: true },
         });
         for (const row of rows) {
+            candidates.push(row);
             const bucket = buckets.findIndex((candidate) => row.createdAt >= candidate.start && row.createdAt < candidate.end);
             if (bucket >= 0) counts[bucket] += 1;
         }
         if (rows.length < ANALYTICS_ITEM_BATCH_SIZE) break;
     }
-    return counts;
+    return { counts, candidates };
 }
 
 async function collectMasteredBucketCounts(
@@ -152,7 +155,7 @@ export const GET = withUser(async (req: Request, { user }: AuthenticatedContext)
         ]);
 
         // 日期活动改为分批读取日期列，避免 all/长时间范围把全部错题保留在内存中。
-        const [addedCounts, masteredCounts] = await Promise.all([
+        const [createdResult, masteredCounts] = await Promise.all([
             collectCreatedBucketCounts(scopedWhere, rangeInfo.buckets),
             collectMasteredBucketCounts({
                 ...baseWhere,
@@ -160,6 +163,11 @@ export const GET = withUser(async (req: Request, { user }: AuthenticatedContext)
                 AND: [masteryStatusWhere('mastered', masteryThreshold)],
             }, rangeInfo.buckets),
         ]);
+        const addedCounts = createdResult.counts;
+        // 与 /review 和首页工作台统一口径：按艾宾浩斯间隔规则计算到期「待复习」题数
+        const dueReviewCount = (
+            await collectDueReviewItemsFromCandidates(userId, createdResult.candidates, timeZone, now)
+        ).length;
 
         // 掌握率
         const masteryRate = totalErrors > 0 ? ((masteredCount / totalErrors) * 100).toFixed(1) : 0;
@@ -252,6 +260,7 @@ export const GET = withUser(async (req: Request, { user }: AuthenticatedContext)
         return NextResponse.json({
             totalErrors,
             newCount,
+            dueReviewCount,
             reviewingCount,
             masteredCount,
             masteryRate,

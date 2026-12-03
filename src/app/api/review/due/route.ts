@@ -9,12 +9,7 @@ import { createLogger } from "@/lib/logger";
 import { getMasteryThreshold } from "@/lib/mastery";
 import { PRACTICE_RECORD_COUNT, masteryStatusOf } from "@/lib/mastery-status";
 import { prisma } from "@/lib/prisma";
-import { getReviewPlan, isReviewDue } from "@/lib/review-schedule";
-import type { ReviewRecord } from "@/lib/review-schedule";
-
-/** 参与复习计划的作答结果（未作答的记录不影响计划） */
-const ANSWERED_RESULTS = ['correct', 'wrong'];
-const REVIEW_ITEM_BATCH_SIZE = 500;
+import { collectDueReviewItems } from "@/lib/review-schedule-server";
 
 const logger = createLogger('api:review:due');
 
@@ -36,40 +31,10 @@ async function handleGet(req: Request, { user }: AuthenticatedContext) {
     try {
         const timeZone = getAppTimeZone();
         const now = new Date();
-        const masteryThreshold = await getMasteryThreshold(user.id);
-        const due: { id: string; plan: ReturnType<typeof getReviewPlan> }[] = [];
-        // 作答记录单独平铺查询，并按错题分批读取，避免一次把所有用户历史和父级 ID 放进内存/SQL 参数。
-        for (let skip = 0; ; skip += REVIEW_ITEM_BATCH_SIZE) {
-            const candidates = await prisma.errorItem.findMany({
-                where: { userId: user.id, ...(subjectId ? { subjectId } : {}) },
-                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-                skip,
-                take: REVIEW_ITEM_BATCH_SIZE,
-                select: { id: true, createdAt: true },
-            });
-            if (candidates.length === 0) break;
-
-            const answeredRecords = await prisma.practiceRecord.findMany({
-                where: { userId: user.id, errorItemId: { in: candidates.map((item) => item.id) }, result: { in: ANSWERED_RESULTS } },
-                select: { errorItemId: true, result: true, createdAt: true },
-                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-            });
-
-            const recordsByItem = new Map<string, ReviewRecord[]>();
-            for (const { errorItemId, result, createdAt } of answeredRecords) {
-                if (!errorItemId) continue;
-                const records = recordsByItem.get(errorItemId) ?? [];
-                records.push({ result, createdAt });
-                recordsByItem.set(errorItemId, records);
-            }
-
-            for (const item of candidates) {
-                const plan = getReviewPlan(item.createdAt, recordsByItem.get(item.id) ?? [], timeZone);
-                if (isReviewDue(plan, timeZone, now)) due.push({ id: item.id, plan });
-            }
-            if (candidates.length < REVIEW_ITEM_BATCH_SIZE) break;
-        }
-        due.sort((a, b) => a.plan.nextReviewAt!.getTime() - b.plan.nextReviewAt!.getTime());
+        const [masteryThreshold, due] = await Promise.all([
+            getMasteryThreshold(user.id),
+            collectDueReviewItems(user.id, { subjectId, now, timeZone }),
+        ]);
 
         const pageEntries = due.slice((page - 1) * pageSize, page * pageSize);
         const items = await prisma.errorItem.findMany({

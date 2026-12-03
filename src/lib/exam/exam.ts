@@ -24,6 +24,8 @@ export type ExamPickRule = typeof EXAM_PICK_RULES[number];
 /** 按上次作答结果筛选：any 不限 / correct 上次答对 / wrong 上次答错（未作答不算任一） */
 export const EXAM_LAST_RESULTS = ['any', 'correct', 'wrong'] as const;
 export type ExamLastResult = typeof EXAM_LAST_RESULTS[number];
+export const EXAM_DATE_RANGES = ['all', 'today', 'yesterday', 'last7days', 'last30days', 'custom'] as const;
+export type ExamDateRange = typeof EXAM_DATE_RANGES[number];
 export const DEFAULT_EXAM_PICK_RULE: ExamPickRule = 'least_practiced';
 export const MAX_EXAM_QUESTIONS = 50;
 
@@ -36,6 +38,11 @@ const EXAM_SELECTION_RELATION_BATCH_SIZE = 500;
 
 export interface ExamSelection {
     subjectIds: string[];
+    /** 直接指定错题 ID（如错题列表勾选后一键出卷）；设置时优先限定在这些错题内 */
+    errorItemIds?: string[];
+    /** 录入时间起止区间 [createdFrom, createdTo) */
+    createdFrom?: Date | null;
+    createdTo?: Date | null;
     tagNames?: string[];
     paperLevelIds?: string[];
     /** 题型多选过滤：标准题型 key，"none" 表示未设置题型；缺省/空数组不限制 */
@@ -55,13 +62,24 @@ export interface ExamSelection {
     excludeIds?: string[];
 }
 
-/** 构造抽题条件：限定错题本、掌握范围（按用户的已掌握阈值），可选按知识点标签和卷别分组 */
+/** 构造抽题条件：限定错题本、录入时间段、指定错题 ID、掌握范围，可选按知识点标签和卷别分组 */
 export function buildSourceWhere(userId: string, selection: ExamSelection, masteryThreshold = DEFAULT_MASTERY_THRESHOLD): Prisma.ErrorItemWhereInput {
     const where: Prisma.ErrorItemWhereInput = {
         userId,
-        subjectId: { in: selection.subjectIds },
         shortId: { not: null },
     };
+    if (selection.subjectIds.length > 0) {
+        where.subjectId = { in: selection.subjectIds };
+    }
+    if (selection.errorItemIds && selection.errorItemIds.length > 0) {
+        where.id = { in: selection.errorItemIds };
+    }
+    if (selection.createdFrom || selection.createdTo) {
+        where.createdAt = {
+            ...(selection.createdFrom ? { gte: selection.createdFrom } : {}),
+            ...(selection.createdTo ? { lt: selection.createdTo } : {}),
+        };
+    }
     // 未掌握包括待复习和复习中
     if (selection.scope === 'unmastered') {
         where.NOT = masteryStatusWhere('mastered', masteryThreshold);

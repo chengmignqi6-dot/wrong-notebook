@@ -5,9 +5,11 @@ import { internalError } from "@/lib/api-errors";
 import { withUser } from "@/lib/api-handler";
 import type { AuthenticatedContext } from "@/lib/api-handler";
 import { createLogger } from "@/lib/logger";
+import { getAppTimeZone } from "@/lib/config";
 import { ERROR_ITEM_LIST_SELECT, ERROR_ITEM_PRINT_SELECT, printImageUrl } from "@/lib/error-list/error-list-select";
 import { parseErrorListQueryParams, buildErrorListWhere } from "@/lib/error-list/error-list-query";
 import { masteryStatusOf } from "@/lib/mastery-status";
+import { getReviewPlan, isReviewDue } from "@/lib/review-schedule";
 
 const logger = createLogger('api:error-items:list');
 
@@ -31,10 +33,42 @@ export const GET = withUser(async (req: Request, { user }: AuthenticatedContext)
 
         const totalPages = Math.ceil(total / params.pageSize);
 
+        // 非打印列表顺带计算当页错题的复习到期状态（与 /review 100% 同源，单次批量查询零 N+1）
+        const reviewMap = new Map<string, { nextReviewAt: string | null; isReviewDue: boolean }>();
+        if (params.view !== "print" && items.length > 0) {
+            const timeZone = getAppTimeZone();
+            const now = new Date();
+            const ids = items.map((item) => item.id);
+            const records = await prisma.practiceRecord.findMany({
+                where: { errorItemId: { in: ids } },
+                select: { errorItemId: true, result: true, createdAt: true },
+            });
+            const grouped = new Map<string, Array<{ result: string | null; createdAt: Date }>>();
+            for (const rec of records) {
+                if (!rec.errorItemId) continue;
+                const list = grouped.get(rec.errorItemId) ?? [];
+                list.push({ result: rec.result, createdAt: rec.createdAt });
+                grouped.set(rec.errorItemId, list);
+            }
+            for (const item of items) {
+                const status = masteryStatusOf(item._count.practiceRecords, item.masteryProbability, user.masteryThreshold);
+                if (status === "mastered") {
+                    reviewMap.set(item.id, { nextReviewAt: null, isReviewDue: false });
+                    continue;
+                }
+                const plan = getReviewPlan(item.createdAt, grouped.get(item.id) ?? [], timeZone);
+                reviewMap.set(item.id, {
+                    nextReviewAt: plan.nextReviewAt ? plan.nextReviewAt.toISOString() : null,
+                    isReviewDue: isReviewDue(plan, timeZone, now),
+                });
+            }
+        }
+
         return NextResponse.json({
             items: items.map(({ _count, ...item }) => ({
                 ...item,
                 masteryStatus: masteryStatusOf(_count.practiceRecords, item.masteryProbability, user.masteryThreshold),
+                ...(reviewMap.get(item.id) ?? {}),
             })),
             total,
             page: params.page,

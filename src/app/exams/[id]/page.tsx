@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { useTimeZone } from "@/contexts/TimeZoneContext";
 import { answeredDateToISOString, formatDateTime } from "@/lib/date-time";
-import { ClipboardCheck, Loader2, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
+import { ClipboardCheck, Download, FileText, Loader2, PenTool, Printer, RotateCcw, Save, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { BackButton } from "@/components/ui/back-button";
 import { PageLoading } from "@/components/ui/page-loading";
 import { ExamFigureScaleBar } from "@/components/exam/exam-figure-scale-bar";
+import { ExamOnlineSolver } from "@/components/exam/exam-online-solver";
 import { ExamStatusBadge } from "@/components/exam/exam-status-badge";
 import { ExamDetailQuestions } from "./exam-detail-questions";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -19,6 +21,7 @@ import { usePageTitle } from "@/lib/page-title";
 import { apiClient, ApiError } from "@/lib/api-client";
 import { useRunningTask } from "@/lib/hooks/use-running-task";
 import { formatExamScore, summarizeExamScores } from "@/lib/exam/exam-score";
+import { downloadExamAsWord } from "@/lib/exam/word-export";
 import type { FigureAlign } from "@/lib/figure-scale";
 import type { ExamPaperDetail, PracticeResult } from "@/types/api";
 import { confirmDialog, toast } from "@/lib/feedback";
@@ -39,6 +42,7 @@ export default function ExamDetailPage() {
     const [takenAt, setTakenAt] = useState(formatDateTime(new Date(), "yyyy-MM-dd", timeZone));
     const [saving, setSaving] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
+    const [viewMode, setViewMode] = useState<"paper" | "interactive">("paper");
     const [uniformPreview, setUniformPreview] = useState<{ scale: number | null; align: FigureAlign | null }>({ scale: null, align: null });
 
     // 重试失败题目：同一试卷同一时刻只允许一个生成任务；刷新后若任务仍在进行，禁用按钮
@@ -65,7 +69,18 @@ export default function ExamDetailPage() {
         return () => clearTimeout(timer);
     }, [paper, load]);
 
-    if (notFound) return <div className="p-8 text-center">{t.exam.notFound}</div>;
+    if (notFound) {
+        return (
+            <main className="mx-auto max-w-3xl px-4 py-10 md:px-6">
+                <EmptyState
+                    compact
+                    icon={FileText}
+                    title={t.exam.notFound}
+                    action={<Button asChild size="sm"><Link href="/exams">{t.exam.title}</Link></Button>}
+                />
+            </main>
+        );
+    }
     if (!paper) return <PageLoading label={t.common.loading} />;
 
     const readyCount = paper.questions.filter((question) => question.status === "ready").length;
@@ -211,14 +226,47 @@ export default function ExamDetailPage() {
                     </div>
                 </div>
 
-                <div className="flex flex-wrap gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                    <div className="inline-flex rounded-md bg-muted p-1">
+                        <button
+                            type="button"
+                            onClick={() => setViewMode("paper")}
+                            className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors ${
+                                viewMode === "paper" ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground"
+                            }`}
+                        >
+                            <FileText className="h-4 w-4" />
+                            {t.exam.onlineMode.paperTab}
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => { setDraft(null); setViewMode("interactive"); }}
+                            disabled={readyCount === 0}
+                            className={`inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${
+                                viewMode === "interactive" ? "bg-background font-medium text-foreground shadow-sm" : "text-muted-foreground"
+                            }`}
+                        >
+                            <PenTool className="h-4 w-4" />
+                            {t.exam.onlineMode.interactiveTab}
+                        </button>
+                    </div>
                     <Link href={`/exams/${paper.id}/print`}>
-                        <Button variant="outline" size="sm" disabled={readyCount === 0}>
+                        <Button variant="outline" size="sm" className="rounded-full" disabled={readyCount === 0}>
                             <Printer className="mr-2 h-4 w-4" />
                             {t.exam.print}
                         </Button>
                     </Link>
-                    {!draft && recordable.length > 0 && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="rounded-full"
+                        disabled={readyCount === 0}
+                        onClick={() => downloadExamAsWord(paper, formatDateTime(paper.createdAt, "yyyy-MM-dd", timeZone))}
+                    >
+                        <Download className="mr-2 h-4 w-4" />
+                        {t.workbench.downloadWord}
+                    </Button>
+                    {viewMode === "paper" && !draft && recordable.length > 0 && (
                         <Button size="sm" onClick={startRecording}>
                             <ClipboardCheck className="mr-2 h-4 w-4" />
                             {t.exam.recordResults}
@@ -253,31 +301,37 @@ export default function ExamDetailPage() {
                     </div>
                 )}
 
-                {figureQuestions.length > 0 && (
-                    <ExamFigureScaleBar
-                        scales={figureQuestions.map((question) => question.figureScale)}
-                        aligns={figureQuestions.map((question) => question.figureAlign)}
-                        onPreviewChange={setUniformPreview}
-                        onSave={saveUniformFigureScale}
-                    />
-                )}
+                {viewMode === "interactive" ? (
+                    <ExamOnlineSolver paperId={paper.id} questions={paper.questions} onGraded={load} />
+                ) : (
+                    <>
+                        {figureQuestions.length > 0 && (
+                            <ExamFigureScaleBar
+                                scales={figureQuestions.map((question) => question.figureScale)}
+                                aligns={figureQuestions.map((question) => question.figureAlign)}
+                                onPreviewChange={setUniformPreview}
+                                onSave={saveUniformFigureScale}
+                            />
+                        )}
 
-                <ExamDetailQuestions
-                    paperId={paper.id}
-                    paperMode={paper.mode}
-                    groupByType={paper.groupByType}
-                    questions={paper.questions}
-                    draft={draft}
-                    onResultChange={(questionId, result) => setDraft((prev) => (prev ? { ...prev, [questionId]: result } : prev))}
-                    onDeleteAttempt={deleteAttempt}
-                    onRegenerated={load}
-                    uniformPreview={uniformPreview}
-                    onSaveFigureScale={saveQuestionFigureScale}
-                    onSaveFigureSource={saveQuestionFigureSource}
-                    onSaveScore={saveQuestionScore}
-                    onSaveUniformScore={saveUniformScore}
-                    onSaveGroupByType={saveGroupByType}
-                />
+                        <ExamDetailQuestions
+                            paperId={paper.id}
+                            paperMode={paper.mode}
+                            groupByType={paper.groupByType}
+                            questions={paper.questions}
+                            draft={draft}
+                            onResultChange={(questionId, result) => setDraft((prev) => (prev ? { ...prev, [questionId]: result } : prev))}
+                            onDeleteAttempt={deleteAttempt}
+                            onRegenerated={load}
+                            uniformPreview={uniformPreview}
+                            onSaveFigureScale={saveQuestionFigureScale}
+                            onSaveFigureSource={saveQuestionFigureSource}
+                            onSaveScore={saveQuestionScore}
+                            onSaveUniformScore={saveUniformScore}
+                            onSaveGroupByType={saveGroupByType}
+                        />
+                    </>
+                )}
 
                 {draft && (
                     <div className="fixed inset-x-0 bottom-16 z-30 border-t bg-background/95 p-3 backdrop-blur md:bottom-0">

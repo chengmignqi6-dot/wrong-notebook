@@ -3,12 +3,12 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { badRequest, validationError, internalError } from "@/lib/api-errors";
 import { createLogger } from "@/lib/logger";
-import { DEFAULT_EXAM_PICK_RULE, EXAM_DIFFICULTIES, EXAM_LAST_RESULTS, EXAM_MODES, EXAM_PICK_RULES, EXAM_SCOPES, MAX_EXAM_QUESTIONS, createExamPaperFromSources } from "@/lib/exam/exam";
-import type { CreateExamPaperFromSourcesArgs } from "@/lib/exam/exam";
+import { DEFAULT_EXAM_PICK_RULE, EXAM_DATE_RANGES, EXAM_DIFFICULTIES, EXAM_LAST_RESULTS, EXAM_MODES, EXAM_PICK_RULES, EXAM_SCOPES, MAX_EXAM_QUESTIONS, createExamPaperFromSources } from "@/lib/exam/exam";
+import type { CreateExamPaperFromSourcesArgs, ExamDateRange } from "@/lib/exam/exam";
 import { splitParallelSources } from "@/lib/exam/exam-parallel";
 import { DEFAULT_EXAM_SOURCE, getExamSourceProvider } from "@/lib/exam/exam-sources";
 import { getAppTimeZone } from "@/lib/config";
-import { formatDateTime } from "@/lib/date-time";
+import { formatDateTime, getDayRange } from "@/lib/date-time";
 import { consumeAiQuota } from "@/lib/ai-quota";
 import { withUser } from "@/lib/api-handler";
 import type { AuthenticatedContext } from "@/lib/api-handler";
@@ -18,13 +18,22 @@ import { recordEvent } from "@/lib/telemetry/server";
 const logger = createLogger('api:exams');
 
 const createSchema = z.object({
-    subjectIds: z.array(z.string().min(1)).min(1).max(50),
+    /** 错题本 ID 列表；省略或为空时默认涵盖当前用户全部错题本 */
+    subjectIds: z.array(z.string().min(1)).max(50).optional(),
+    /** 直接指定错题 ID 列表（如列表勾选直出） */
+    errorItemIds: z.array(z.string().min(1)).max(MAX_EXAM_QUESTIONS).optional(),
+    /** 按录入时间范围筛选 */
+    dateRange: z.enum(EXAM_DATE_RANGES).default('all'),
+    /** 自定义时间范围起始日（YYYY-MM-DD） */
+    createdFrom: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    /** 自定义时间范围截止日（YYYY-MM-DD，含当天） */
+    createdTo: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     tagNames: z.array(z.string().trim().min(1)).max(50).optional(),
     paperLevelIds: z.array(z.string().min(1)).max(20).optional(),
     // 宽松：数组元素为字符串即可，未知题型 key 由 buildSourceWhere 忽略
     questionTypes: z.array(z.string()).max(20).optional(),
-    scope: z.enum(EXAM_SCOPES),
-    count: z.number().int().min(1).max(MAX_EXAM_QUESTIONS),
+    scope: z.enum(EXAM_SCOPES).default('all'),
+    count: z.number().int().min(1).max(MAX_EXAM_QUESTIONS).default(MAX_EXAM_QUESTIONS),
     pickRule: z.enum(EXAM_PICK_RULES).default(DEFAULT_EXAM_PICK_RULE),
     lastResult: z.enum(EXAM_LAST_RESULTS).default('any'),
     balanceByTag: z.boolean().default(false),
@@ -36,6 +45,40 @@ const createSchema = z.object({
     /** 同时生成 A/B 平行卷（两卷题目互不重复） */
     parallel: z.boolean().default(false),
 });
+
+/** 根据时间范围参数计算本地时区对应的 UTC 区间 [from, to) */
+function resolveExamDateRange(
+    dateRange: ExamDateRange,
+    createdFromStr: string | undefined,
+    createdToStr: string | undefined,
+    timeZone: string,
+): { createdFrom: Date | null; createdTo: Date | null } {
+    const now = new Date();
+    if (dateRange === 'today') {
+        const { start, end } = getDayRange(now, timeZone, 0);
+        return { createdFrom: start, createdTo: end };
+    }
+    if (dateRange === 'yesterday') {
+        const { start, end } = getDayRange(now, timeZone, -1);
+        return { createdFrom: start, createdTo: end };
+    }
+    if (dateRange === 'last7days') {
+        const { start } = getDayRange(now, timeZone, -6);
+        const { end } = getDayRange(now, timeZone, 0);
+        return { createdFrom: start, createdTo: end };
+    }
+    if (dateRange === 'last30days') {
+        const { start } = getDayRange(now, timeZone, -29);
+        const { end } = getDayRange(now, timeZone, 0);
+        return { createdFrom: start, createdTo: end };
+    }
+    if (dateRange === 'custom') {
+        const from = createdFromStr ? getDayRange(new Date(`${createdFromStr}T12:00:00Z`), timeZone, 0).start : null;
+        const to = createdToStr ? getDayRange(new Date(`${createdToStr}T12:00:00Z`), timeZone, 0).end : null;
+        return { createdFrom: from, createdTo: to };
+    }
+    return { createdFrom: null, createdTo: null };
+}
 
 /**
  * GET /api/exams
@@ -95,7 +138,7 @@ async function createExam(req: Request, { user }: AuthenticatedContext): Promise
         if (!parsed.success) {
             return validationError("Invalid exam options", parsed.error.issues);
         }
-        const { subjectIds, tagNames, paperLevelIds, questionTypes, scope, count, pickRule, difficulty, mode, language, lastResult, balanceByTag } = parsed.data;
+        const { subjectIds, errorItemIds, dateRange, createdFrom: createdFromStr, createdTo: createdToStr, tagNames, paperLevelIds, questionTypes, scope, count, pickRule, difficulty, mode, language, lastResult, balanceByTag } = parsed.data;
         const parallel = parsed.data.parallel;
         const source = parsed.data.source ?? DEFAULT_EXAM_SOURCE;
         const provider = getExamSourceProvider(source);
@@ -103,12 +146,14 @@ async function createExam(req: Request, { user }: AuthenticatedContext): Promise
             return validationError("Unknown exam source", [{ code: 'invalid_source', path: ['source'], message: `Unknown exam source: ${source}` }]);
         }
 
-        // 只允许使用自己的错题本
+        // 只允许使用自己的错题本；未指定 subjectIds 时自动涵盖当前用户全部错题本
         const notebooks = await prisma.subject.findMany({
-            where: { id: { in: subjectIds }, userId: user.id },
+            where: subjectIds && subjectIds.length > 0
+                ? { id: { in: subjectIds }, userId: user.id }
+                : { userId: user.id },
             select: { id: true, name: true },
         });
-        if (notebooks.length === 0) {
+        if (notebooks.length === 0 && (!errorItemIds || errorItemIds.length === 0)) {
             return badRequest("NO_SOURCE_ITEMS");
         }
 
@@ -122,9 +167,15 @@ async function createExam(req: Request, { user }: AuthenticatedContext): Promise
             }
         }
 
+        const timeZone = getAppTimeZone();
+        const { createdFrom, createdTo } = resolveExamDateRange(dateRange, createdFromStr, createdToStr, timeZone);
+
         // A/B 卷一次多取最多 2×count 道互不重复的源题
         const sources = await provider.select(user.id, {
-            subjectIds: notebooks.map((notebook) => notebook.id),
+            subjectIds: subjectIds && subjectIds.length > 0 ? notebooks.map((notebook) => notebook.id) : [],
+            errorItemIds,
+            createdFrom,
+            createdTo,
             tagNames,
             paperLevelIds,
             questionTypes,
@@ -140,8 +191,19 @@ async function createExam(req: Request, { user }: AuthenticatedContext): Promise
             return badRequest("NO_SOURCE_ITEMS");
         }
 
+        const dateLabelMap: Record<ExamDateRange, string> = {
+            all: '',
+            today: language === 'en' ? 'Today ' : '今日',
+            yesterday: language === 'en' ? 'Yesterday ' : '昨日',
+            last7days: language === 'en' ? 'Last 7 Days ' : '近7天',
+            last30days: language === 'en' ? 'Last 30 Days ' : '近30天',
+            custom: createdFromStr || createdToStr ? `${createdFromStr ?? ''}~${createdToStr ?? ''} ` : '',
+        };
+        const prefix = subjectIds && subjectIds.length > 0
+            ? notebooks.map((notebook) => notebook.name).join('、')
+            : (language === 'en' ? 'Mistakes' : '错题练习');
         const baseTitle = parsed.data.title
-            || `${notebooks.map((notebook) => notebook.name).join('、')} ${formatDateTime(new Date(), 'yyyy-MM-dd HH:mm', getAppTimeZone())}`;
+            || `${dateLabelMap[dateRange]}${prefix} ${formatDateTime(new Date(), 'yyyy-MM-dd HH:mm', timeZone)}`;
 
         const buildPaperArgs = (title: string, selectedSources: typeof sources): CreateExamPaperFromSourcesArgs => ({
             userId: user.id,

@@ -56,6 +56,9 @@ export function ExamCreateForm({ onClose }: ExamCreateFormProps) {
     const [tagNames, setTagNames] = useState<string[]>([]);
     const [paperLevelIds, setPaperLevelIds] = useState<string[]>([]);
     const [questionTypes, setQuestionTypes] = useState<string[]>([]);
+    const [dateRange, setDateRange] = useState<"all" | "today" | "yesterday" | "last7days" | "last30days" | "custom">("all");
+    const [createdFrom, setCreatedFrom] = useState("");
+    const [createdTo, setCreatedTo] = useState("");
     // 出题方式、范围、题数、难度、抽题规则记住上次的选择
     const [preferences, savePreferences] = useStoredValue(EXAM_FORM_PREFERENCES_STORAGE_KEY, parseExamFormPreferences, serializeExamFormPreferences);
     const { scope, pickRule, count, difficulty, mode, lastResult, balanceByTag } = preferences;
@@ -90,16 +93,15 @@ export function ExamCreateForm({ onClose }: ExamCreateFormProps) {
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (subjectIds.length === 0) {
-            setError(t.exam.noNotebook);
-            return;
-        }
         setSubmitting(true);
         setError(null);
         setNotice(null);
         try {
             const paper = await apiClient.post<CreateExamResponse>("/api/exams", {
-                subjectIds,
+                ...(subjectIds.length > 0 ? { subjectIds } : {}),
+                dateRange,
+                ...(dateRange === "custom" && createdFrom ? { createdFrom } : {}),
+                ...(dateRange === "custom" && createdTo ? { createdTo } : {}),
                 tagNames,
                 paperLevelIds: paperLevelIds.length > 0 ? paperLevelIds : undefined,
                 questionTypes: questionTypes.length > 0
@@ -225,6 +227,32 @@ export function ExamCreateForm({ onClose }: ExamCreateFormProps) {
                             </button>
                         </div>
                         <p className="text-xs text-muted-foreground">{t.exam.questionTypesHint}</p>
+                    </div>
+
+                    <div className="space-y-2">
+                        <Label>{t.exam.dateRangeLabel}</Label>
+                        <div className="flex flex-wrap gap-2">
+                            {(["all", "today", "yesterday", "last7days", "last30days", "custom"] as const).map((value) => (
+                                <button
+                                    key={value}
+                                    type="button"
+                                    onClick={() => setDateRange(value)}
+                                    className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                                        dateRange === value
+                                            ? "border-primary bg-primary text-primary-foreground"
+                                            : "border-input bg-background hover:bg-muted"
+                                    }`}
+                                >
+                                    {t.exam.dateRanges[value]}
+                                </button>
+                            ))}
+                        </div>
+                        {dateRange === "custom" && (
+                            <div className="grid grid-cols-1 gap-3 pt-1 sm:grid-cols-2">
+                                <Input type="date" value={createdFrom} onChange={(e) => setCreatedFrom(e.target.value)} aria-label={t.exam.dateFrom} />
+                                <Input type="date" value={createdTo} onChange={(e) => setCreatedTo(e.target.value)} aria-label={t.exam.dateTo} />
+                            </div>
+                        )}
                     </div>
 
                     <ExamModeToggle value={mode} onChange={(value) => updatePreferences({ mode: value })} />
