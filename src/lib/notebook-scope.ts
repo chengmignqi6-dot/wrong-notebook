@@ -18,7 +18,7 @@ export type NotebookSubject = (typeof NOTEBOOK_SUBJECTS)[number];
  * 内置体系暂无科学课程，该错题本的知识点由 AI 生成后逐步收敛；其余学科沿用内置课程知识点。
  */
 export const STAGE_SUBJECTS: Record<NotebookStage, readonly NotebookSubject[]> = {
-    primary: ["math", "english", "chinese", "science"],
+    primary: ["math", "english", "chinese", "science", "politics"],
     junior_high: NOTEBOOK_SUBJECTS,
     senior_high: NOTEBOOK_SUBJECTS,
     // 大学没有内置课程知识点，知识点由 AI 在错题本内自由生成后逐步收敛

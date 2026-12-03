@@ -4,7 +4,7 @@ import { getAIService } from "@/lib/ai";
 import type { AiCallScope } from "@/lib/ai";
 import { getMathTagsFromDB, getScopeTagsFromDB, getUserScopeTagsFromDB } from "@/lib/ai/tag-service";
 import { calculateGradeNumber } from "@/lib/tags/knowledge-tags";
-import { calculateGrade } from "@/lib/grade-calculator";
+import { getFixedQuestionGrade } from "@/lib/question/question-grade";
 import { resolveNotebookScope, SUBJECT_DISPLAY_NAMES } from "@/lib/notebook-scope";
 import { createLogger } from "@/lib/logger";
 import { getDefaultPaperLevelGroupId } from "@/lib/paper-level";
@@ -69,8 +69,8 @@ export interface SuggestTagsForTextInput {
     mistakeAnalysis?: string | null;
     /** 目标错题本的学段/学科/标签体系/名称；为空时按数学处理 */
     notebook?: { stage: string | null; subjectKey: string | null; tagSet: string | null; name: string } | null;
-    /** 用户年级信息（未提供错题本学科时按数学标签需要） */
-    user?: { educationStage: string | null; enrollmentYear: number | null } | null;
+    /** 用户年级信息（用于获取孩子当前在读年级作为知识点筛选上限） */
+    user?: { educationStage: string | null; enrollmentYear: number | null; fixedGradeSemester?: string | null; gradeRecognitionMode?: string } | null;
     gradeSemester?: string | null;
     /** AI 用量记入的用户和操作 */
     aiScope: AiCallScope;
@@ -97,10 +97,15 @@ export async function suggestTagsForText(input: SuggestTagsForTextInput): Promis
     const subjectKey = scope?.subject || 'math';
     const itemTagSet = input.notebook?.tagSet || 'default';
     const userId = input.aiScope.userId;
+    const gradeSemester = input.gradeSemester
+        || (input.user
+            ? getFixedQuestionGrade({ ...input.user, gradeRecognitionMode: "fixed" }, getAppTimeZone())
+            : null);
+
     let allowedTags: string[];
     let allowCustom = false;
     if (scope?.subject) {
-        const systemTags = await getScopeTagsFromDB(scope.subject, scope.stage, itemTagSet);
+        const systemTags = await getScopeTagsFromDB(scope.subject, scope.stage, itemTagSet, gradeSemester);
         // 该学段没有内置课程知识点（如大学）：把本错题本已有的用户标签作为优先复用清单，允许 AI 自行命名
         allowCustom = systemTags.length === 0;
         allowedTags = allowCustom
@@ -112,11 +117,6 @@ export async function suggestTagsForText(input: SuggestTagsForTextInput): Promis
     if (allowedTags.length === 0 && !allowCustom) {
         throw new Error('NO_AVAILABLE_TAGS');
     }
-
-    const gradeSemester = input.gradeSemester
-        || (input.user?.educationStage && input.user?.enrollmentYear
-            ? calculateGrade(input.user.educationStage, input.user.enrollmentYear, new Date(), 'zh', getAppTimeZone())
-            : null);
 
     const ai = await getAIService(input.aiScope);
     const { tags: chosen, difficultyStars, questionType } = await ai.suggestKnowledgeTags({
@@ -155,7 +155,7 @@ async function suggestTagsForItem(errorItemId: string, userId: string): Promise<
             knowledgePoints: true,
             subject: { select: { name: true, stage: true, subjectKey: true, tagSet: true } },
             tags: { select: { id: true, name: true, isSystem: true } },
-            user: { select: { educationStage: true, enrollmentYear: true } },
+            user: { select: { educationStage: true, enrollmentYear: true, fixedGradeSemester: true, gradeRecognitionMode: true } },
         },
     });
     if (!item || item.userId !== userId) {
@@ -200,16 +200,17 @@ async function suggestTagsForItem(errorItemId: string, userId: string): Promise<
     // 旧 knowledgePoints 字段里的自定义标签（尚未建立标签关系）也要保留，避免重新识别后从页面消失。
     // 同名系统标签仍按「替换原有系统标签」的语义交给 AI 重选；只有自定义标签或库里不存在的名称才保留。
     const legacyTagNames = parseLegacyKnowledgePoints(item.knowledgePoints);
+    // 跨体系查 legacyRecords，防止切换 tagSet（如 default -> qingdao）时把旧体系系统标签（如「有理数的乘法」）误判为自定义标签保留下来
     const legacyRecords = legacyTagNames.length > 0
         ? await prisma.knowledgeTag.findMany({
-            where: { name: { in: legacyTagNames }, subject: subjectKey, tagSet: itemTagSet },
+            where: { name: { in: legacyTagNames }, subject: subjectKey },
             select: { name: true, isSystem: true },
         })
         : [];
+    const systemLegacyNames = new Set(legacyRecords.filter((tag) => tag.isSystem).map((tag) => tag.name));
     const customLegacyNames = new Set(legacyRecords.filter((tag) => !tag.isSystem).map((tag) => tag.name));
-    const knownLegacyNames = new Set(legacyRecords.map((tag) => tag.name));
     const legacyCustomTagNames = legacyTagNames.filter(
-        (name) => customLegacyNames.has(name) || !knownLegacyNames.has(name),
+        (name) => !systemLegacyNames.has(name) && (customLegacyNames.has(name) || legacyRecords.every((r) => r.name !== name)),
     );
 
     const preservedCustomNames = [...customTags.map((tag) => tag.name), ...legacyCustomTagNames]

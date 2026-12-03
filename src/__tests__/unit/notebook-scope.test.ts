@@ -25,7 +25,7 @@ describe('错题本学段与学科', () => {
         expect(isValidNotebookScope('university', 'politics')).toBe(true);
         expect(isValidNotebookScope('primary', 'music')).toBe(false);
         expect(isValidNotebookScope(undefined, undefined)).toBe(false);
-        expect(STAGE_SUBJECTS.primary).toEqual(['math', 'english', 'chinese', 'science']);
+        expect(STAGE_SUBJECTS.primary).toEqual(['math', 'english', 'chinese', 'science', 'politics']);
         expect(STAGE_SUBJECTS.university).toEqual(NOTEBOOK_SUBJECTS);
     });
 

@@ -16,4 +16,5 @@ export const createNotebookSchema = z.object({
 /** PUT /api/notebooks/[id] 请求体 */
 export const updateNotebookSchema = z.object({
     name: z.string().trim().min(1),
+    tagSet: z.string().trim().min(1).optional(),
 });

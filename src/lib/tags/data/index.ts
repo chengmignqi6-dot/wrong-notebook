@@ -8,3 +8,4 @@ export * from './history';
 export * from './geography';
 export * from './politics';
 export * from './university';
+export * from './qingdao';

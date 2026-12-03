@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { withUser } from "@/lib/api-handler";
 import type { AuthenticatedContext } from "@/lib/api-handler";
 import { createLogger } from "@/lib/logger";
+import { normalizeTagKey, pickPreferredTagDisplay } from "@/lib/tags/tag-normalizer";
 import type { TagStats } from "@/types/api";
 
 const logger = createLogger('api:tags:stats');
@@ -31,17 +32,27 @@ async function handleGet(request: Request, { user }: AuthenticatedContext) {
                 name: true,
                 subject: true,
                 tagSet: true,
+                isSystem: true,
                 _count: { select: { errorItems: { where: { userId: user.id } } } },
             },
         }),
     ]);
 
-    // 同一体系、同一学科下不同年级可能有同名标签，按名称合并；不同体系或学科分别计数
-    const grouped = new Map<string, TagStats>();
+    // 按学科 + 规范化标签名合并（传入 tagSet 时限定该体系），避免因空格/全半角/旧体系分裂统计
+    const grouped = new Map<string, TagStats & { _isSystem: boolean }>();
     for (const tag of tags) {
-        const key = JSON.stringify([tag.tagSet, tag.subject, tag.name]);
+        const key = tagSetParam
+            ? JSON.stringify([tag.tagSet, tag.subject, normalizeTagKey(tag.name)])
+            : JSON.stringify([tag.subject, normalizeTagKey(tag.name)]);
         const entry = grouped.get(key);
         if (entry) {
+            const preferred = pickPreferredTagDisplay(
+                { name: entry.tag, tagSet: entry.tagSet, isSystem: entry._isSystem },
+                tag,
+            );
+            entry.tag = preferred.name;
+            entry.tagSet = preferred.tagSet ?? entry.tagSet;
+            entry._isSystem = preferred.isSystem ?? entry._isSystem;
             entry.count += tag._count.errorItems;
             entry.tagIds.push(tag.id);
         } else {
@@ -51,12 +62,15 @@ async function handleGet(request: Request, { user }: AuthenticatedContext) {
                 tagSet: tag.tagSet,
                 count: tag._count.errorItems,
                 tagIds: [tag.id],
+                _isSystem: tag.isSystem,
             });
         }
     }
 
     // 按使用次数降序，次数相同时按名称排序保证结果稳定
-    const sortedStats = [...grouped.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'zh'));
+    const sortedStats: TagStats[] = [...grouped.values()]
+        .map(({ _isSystem: _, ...stat }) => stat)
+        .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'zh'));
 
     return NextResponse.json({
         stats: sortedStats,

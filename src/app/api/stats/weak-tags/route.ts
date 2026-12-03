@@ -58,7 +58,7 @@ export const GET = withUser(async (req: Request, { user }: AuthenticatedContext)
                     subjectId: true,
                     subject: { select: { name: true } },
                     masteryProbability: true,
-                    tags: { select: { name: true, tagSet: true } },
+                    tags: { select: { name: true, tagSet: true, isSystem: true } },
                     _count: PRACTICE_RECORD_COUNT,
                     practiceRecords: {
                         where: {

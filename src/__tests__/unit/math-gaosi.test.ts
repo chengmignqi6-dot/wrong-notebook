@@ -80,12 +80,17 @@ describe('getMathTagsFromDB 按年级选取', () => {
 
     it('小学按年级累进，不含初高中', async () => {
         await getMathTagsFromDB(3);
-        expect(queriedGrades()).toEqual(['一年级', '二年级', '三年级']);
+        expect(queriedGrades()).toEqual([
+            '一年级', '一年级上', '一年级下',
+            '二年级', '二年级上', '二年级下',
+            '三年级', '三年级上', '三年级下',
+        ]);
     });
 
-    it('无年级信息时仍只用初高中标签', async () => {
+    it('无年级信息时包含小学到高中的全部标签，避免小学题误配初高中标签', async () => {
         await getMathTagsFromDB(null);
-        expect(queriedGrades()).not.toContain('一年级');
+        expect(queriedGrades()).toContain('一年级');
+        expect(queriedGrades()).toContain('三年级上');
         expect(queriedGrades()).toContain('七年级上');
         expect(queriedGrades()).toContain('高三');
     });

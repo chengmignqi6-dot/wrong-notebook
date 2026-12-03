@@ -79,12 +79,13 @@ async function handlePut(
     if (!parsed.success) {
         return badRequest("Notebook name is required");
     }
-    const { name } = parsed.data;
+    const { name, tagSet } = parsed.data;
 
     const updated = await prisma.subject.update({
         where: { id },
         data: {
             name: name.trim(),
+            ...(tagSet ? { tagSet } : {}),
         },
         include: {
             _count: {

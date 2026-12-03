@@ -184,8 +184,8 @@ function prepare(options = {}) {
     if (!runPrisma(['migrate', 'deploy', '--schema', path.join(APP_DIR, 'prisma', 'schema.prisma')], env)) {
         throw new Error('数据库迁移失败，已停止启动');
     }
-    // 增量补齐语文课程与大学年级根节点，保留已有标签和题目关联
-    for (const script of ['seed-chinese-primary.js', 'seed-university-grades.js']) {
+    // 增量补齐语文课程、大学年级根节点与青岛地区教材体系，保留已有标签和题目关联
+    for (const script of ['seed-chinese-primary.js', 'seed-university-grades.js', 'seed-qingdao-tags.js']) {
         const seeded = spawnSync(process.execPath, [path.join(APP_DIR, 'dist-scripts', 'scripts', script)], {
             cwd: APP_DIR,
             env,

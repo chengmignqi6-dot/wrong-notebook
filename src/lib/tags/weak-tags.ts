@@ -1,4 +1,5 @@
 import { masteryStatusOf } from "@/lib/mastery-status";
+import { normalizeTagKey, pickPreferredTagDisplay } from "@/lib/tags/tag-normalizer";
 
 /** 一条待聚合的错题记录（接口只 select 这些轻字段，不读题干、图片等大字段） */
 export interface WeakTagSourceItem {
@@ -6,7 +7,7 @@ export interface WeakTagSourceItem {
     subjectId: string | null;
     subjectName: string | null;
     masteryProbability: number | null;
-    tags: { name: string; tagSet: string }[];
+    tags: { name: string; tagSet: string; isSystem?: boolean }[];
     /** result 非空的举一反三记录数 */
     practiceRecordCount: number;
     /** 最近 30 天的练习记录 result（已按调用方过滤 source='duplicate_import'） */
@@ -46,12 +47,13 @@ function isAttemptedResult(result: string | null): result is 'correct' | 'wrong'
     return result === 'correct' || result === 'wrong';
 }
 
-function groupKey(subjectId: string | null, tagSet: string, tagName: string): string {
-    return JSON.stringify([subjectId, tagSet, tagName]);
+function groupKey(subjectId: string | null, tagName: string): string {
+    return JSON.stringify([subjectId, normalizeTagKey(tagName)]);
 }
 
 /**
- * 把错题按（学科、体系、标签名）分组并排序，取未掌握数 > 0 的前 limit 个。
+ * 把错题按（学科、规范化标签名）聚合分组并排序，取未掌握数 > 0 的前 limit 个。
+ * 同学科下等价标签（含旧 default 体系与标准体系同名/标点空格差异标签）自动归并，防止同一知识点分裂成多柱。
  * 排序：unmastered 降序 → 近期错误率降序 → total 降序 → 标签名（中文按拼音）。
  * 调用方负责：错题已按创建时间范围与学科筛选、recentResults 已限定在近 30 天且排除 duplicate_import。
  */
@@ -61,7 +63,7 @@ export function buildWeakTags(
     limit = 10,
 ): WeakTagEntry[] {
     const { masteryThreshold } = options;
-    const grouped = new Map<string, WeakTagGroup>();
+    const grouped = new Map<string, WeakTagGroup & { _isSystem?: boolean }>();
 
     for (const item of items) {
         const status = masteryStatusOf(item.practiceRecordCount, item.masteryProbability, masteryThreshold);
@@ -74,10 +76,22 @@ export function buildWeakTags(
                 if (record === 'correct') recentCorrect += 1;
             }
         }
+        const seenKeysInItem = new Set<string>();
         for (const tag of item.tags) {
-            const key = groupKey(item.subjectId, tag.tagSet, tag.name);
+            const norm = normalizeTagKey(tag.name);
+            if (!norm || seenKeysInItem.has(norm)) continue;
+            seenKeysInItem.add(norm);
+
+            const key = groupKey(item.subjectId, tag.name);
             const entry = grouped.get(key);
             if (entry) {
+                const preferred = pickPreferredTagDisplay(
+                    { name: entry.tag, tagSet: entry.tagSet, isSystem: entry._isSystem },
+                    tag,
+                );
+                entry.tag = preferred.name;
+                entry.tagSet = preferred.tagSet ?? entry.tagSet;
+                entry._isSystem = preferred.isSystem ?? entry._isSystem;
                 entry.total += 1;
                 if (isUnmastered) entry.unmastered += 1;
                 entry.recentAttempted += recentAttempted;
@@ -93,13 +107,14 @@ export function buildWeakTags(
                     recentAttempted,
                     recentCorrect,
                     recentErrorRate: 0,
+                    _isSystem: tag.isSystem,
                 });
             }
         }
     }
 
     const list: WeakTagGroup[] = [];
-    for (const entry of grouped.values()) {
+    for (const { _isSystem: _, ...entry } of grouped.values()) {
         if (entry.unmastered <= 0) continue;
         entry.recentErrorRate = entry.recentAttempted > 0
             ? 1 - entry.recentCorrect / entry.recentAttempted

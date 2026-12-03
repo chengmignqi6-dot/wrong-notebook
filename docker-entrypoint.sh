@@ -12,6 +12,7 @@ SEED_ADMIN_SCRIPT="/app/dist-scripts/scripts/seed-admin.js"
 REBUILD_TAGS_SCRIPT="/app/dist-scripts/scripts/rebuild-system-tags.js"
 SEED_CHINESE_TAGS_SCRIPT="/app/dist-scripts/scripts/seed-chinese-primary.js"
 SEED_UNIVERSITY_GRADES_SCRIPT="/app/dist-scripts/scripts/seed-university-grades.js"
+SEED_QINGDAO_TAGS_SCRIPT="/app/dist-scripts/scripts/seed-qingdao-tags.js"
 
 # Get current app version from package.json
 CURRENT_VERSION=$(node -p "require('./package.json').version" 2>/dev/null || echo "unknown")
@@ -113,6 +114,9 @@ node "$SEED_CHINESE_TAGS_SCRIPT"
 
 # 同样增量补齐大学年级根节点，供大学错题本挂载 AI 生成的标签。
 node "$SEED_UNIVERSITY_GRADES_SCRIPT"
+
+# 增量补齐青岛地区小学教材标签体系（tagSet = qingdao）。
+node "$SEED_QINGDAO_TAGS_SCRIPT"
 
 # HTTPS Setup
 CERT_DIR="/app/certs"

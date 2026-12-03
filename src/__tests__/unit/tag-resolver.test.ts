@@ -123,16 +123,16 @@ describe('resolveOrCreateTags', () => {
 describe('inferTagScope', () => {
     it('优先使用错题本创建时保存的 subjectKey，不受改名影响', () => {
         expect(inferTagScope({ name: '我的错题本', tagSet: 'cnm', subjectKey: 'physics' }))
-            .toEqual({ subjectKey: 'physics', tagSet: 'cnm' });
+            .toEqual({ subjectKey: 'physics', tagSet: 'cnm', stage: 'primary' });
     });
 
     it('旧错题本没有 subjectKey 时按名称推断', () => {
         expect(inferTagScope({ name: '初二数学', tagSet: null, subjectKey: null }))
-            .toEqual({ subjectKey: 'math', tagSet: 'default' });
+            .toEqual({ subjectKey: 'math', tagSet: 'default', stage: 'primary' });
     });
 
     it('无法推断或没有错题本时回退为 other / default', () => {
-        expect(inferTagScope({ name: '综合', tagSet: null })).toEqual({ subjectKey: 'other', tagSet: 'default' });
-        expect(inferTagScope(null)).toEqual({ subjectKey: 'other', tagSet: 'default' });
+        expect(inferTagScope({ name: '综合', tagSet: null })).toEqual({ subjectKey: 'other', tagSet: 'default', stage: 'primary' });
+        expect(inferTagScope(null)).toEqual({ subjectKey: 'other', tagSet: 'default', stage: null });
     });
 });

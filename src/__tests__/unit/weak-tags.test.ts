@@ -58,22 +58,22 @@ describe('buildWeakTags', () => {
         expect(buildWeakTags(items, { masteryThreshold: 60 })).toEqual([]);
     });
 
-    it('按（学科、体系、标签名）分组，同学科同体系同名标签合并', () => {
+    it('按（学科、规范化标签名）分组，同学科下等价标签（含跨旧体系与标点空格差异）合并，不同学科不合并', () => {
         const items = [
-            makeItem({ id: 'a', tags: [{ name: '方程', tagSet: 'default' }] }),
-            makeItem({ id: 'b', tags: [{ name: '方程', tagSet: 'default' }] }),
-            // 不同体系：不合并
-            makeItem({ id: 'c', tags: [{ name: '方程', tagSet: 'cnm' }] }),
+            makeItem({ id: 'a', tags: [{ name: '方程', tagSet: 'default', isSystem: false }] }),
+            makeItem({ id: 'b', tags: [{ name: ' 方程 ', tagSet: 'default', isSystem: false }] }),
+            // 同科目下历史 default 体系与标准体系同名标签合并，且优先展示标准体系
+            makeItem({ id: 'c', tags: [{ name: '方程', tagSet: 'cnm', isSystem: true }] }),
             // 不同学科：不合并
             makeItem({ id: 'd', subjectId: 'sub-2', subjectName: '物理', tags: [{ name: '方程', tagSet: 'default' }] }),
         ];
         const result = buildWeakTags(items, { masteryThreshold: 50 });
-        expect(result).toHaveLength(3);
-        const bySet = (tagSet: string, subjectId: string | null) =>
-            result.find(r => r.tagSet === tagSet && r.subjectId === subjectId);
-        expect(bySet('default', 'sub-1')?.total).toBe(2);
-        expect(bySet('cnm', 'sub-1')?.total).toBe(1);
-        expect(bySet('default', 'sub-2')?.total).toBe(1);
+        expect(result).toHaveLength(2);
+        const mathRow = result.find(r => r.subjectId === 'sub-1');
+        const physicsRow = result.find(r => r.subjectId === 'sub-2');
+        expect(mathRow?.total).toBe(3);
+        expect(mathRow?.tagSet).toBe('cnm');
+        expect(physicsRow?.total).toBe(1);
     });
 
     it('一道错题多个标签时在每个标签下都计数', () => {
