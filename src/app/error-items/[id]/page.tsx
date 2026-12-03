@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, FileQuestion, RefreshCw, Trash2 } from "lucide-react";
+import { ArrowLeft, FileQuestion, Trash2 } from "lucide-react";
 import { DifficultyStars } from "@/components/difficulty-stars";
 import { GeogebraSection } from "@/components/error-detail/geogebra-section";
 import { ImageViewer } from "@/components/error-detail/image-viewer";
@@ -137,31 +137,25 @@ export default function ErrorDetailPage() {
 
     return (
         <main className="min-h-screen">
-            <div className="mx-auto max-w-6xl space-y-6 px-4 py-6 md:px-8 md:py-8">
-                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                        <Link href={item.subjectId ? `/notebooks/${item.subjectId}` : "/notebooks"}>
-                            <Button variant="ghost" size="icon" className="-ml-2">
+            <div className="mx-auto max-w-7xl space-y-6 px-4 py-5 md:px-6 md:py-7 lg:px-8">
+                <div className="flex flex-col items-start justify-between gap-4 md:flex-row md:items-center">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                        <Button asChild variant="ghost" size="icon" className="-ml-2">
+                            <Link href={item.subjectId ? `/notebooks/${item.subjectId}` : "/notebooks"}>
                                 <ArrowLeft className="h-5 w-5" />
                                 <span className="sr-only">{t.common?.back || "Back"}</span>
-                            </Button>
-                        </Link>
+                            </Link>
+                        </Button>
                         <h1 className="text-2xl font-bold tracking-tight">{t.detail.title}</h1>
                         <ShortIdBadge shortId={item.shortId} seqNo={item.seqNo} />
                         <DifficultyStars size="md" value={item.difficultyStars} onChange={handleDifficultyChange} disabled={savingDifficulty} />
                     </div>
 
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <FixLatexButton errorItemId={item.id} fields={item} onDone={updateItem} onReload={reload} />
-                        <Link href={`/practice?id=${item.id}`}>
-                            <Button variant="outline" size="sm">
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                                {t.detail.practice}
-                            </Button>
-                        </Link>
                         {masteryStatus && <MasteryStatusBadge status={masteryStatus} className="h-8 self-center px-3" />}
-                        <Button variant="ghost" size="sm" onClick={deleteItem} className="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40">
-                            <Trash2 className="mr-2 h-4 w-4" />
+                        <Button variant="ghost" size="sm" onClick={deleteItem} className="text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40 dark:hover:text-red-300">
+                            <Trash2 className="h-4 w-4" />
                             {t.detail.delete || "Delete"}
                         </Button>
                     </div>
@@ -169,7 +163,11 @@ export default function ErrorDetailPage() {
 
                 <QuestionCard item={item} educationStage={educationStage} saveFields={saveFields} onUpdate={updateItem} reload={reload} onEnlarge={setViewerImageUrl} />
 
-                <MasteryPanel errorItemId={item.id} onMasteryStatusChange={setMasteryStatus} />
+                <MasteryPanel
+                    errorItemId={item.id}
+                    onMasteryStatusChange={setMasteryStatus}
+                    onReviewScheduleChange={updateItem}
+                />
 
                 <div className="grid gap-6 lg:grid-cols-2">
                     <MarkdownFieldCard
@@ -179,9 +177,9 @@ export default function ErrorDetailPage() {
                         logLabel="answer"
                         rows={5}
                         placeholder="Enter answer..."
-                        cardClassName="border-primary/20"
-                        titleClassName="text-primary"
-                        contentClassName="font-semibold"
+                        cardClassName="border-[#2E9E76]/30 bg-card"
+                        titleClassName="text-[#237A5B] dark:text-[#4CC496]"
+                        contentClassName="rounded-2xl bg-[#2E9E76]/[0.06] px-4 py-3 font-semibold"
                         headerActions={<RegenerateAnswerButton errorItemId={item.id} onDone={(updated) => updateItem({ answerText: updated.answerText ?? "", analysis: updated.analysis ?? "" })} onReload={reload} />}
                     >
                         {item.referenceImageUrl && (

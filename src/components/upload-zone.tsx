@@ -57,23 +57,23 @@ export function UploadZone({ onImageSelect, onImagesSelect, isAnalyzing, source 
                 isDragActive={zone.isDragActive}
                 isAnalyzing={zone.isAnalyzing}
             />
-            <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-start justify-center gap-4">
-                {/* 剪贴板粘贴按钮 - 只在客户端渲染 */}
-                {zone.isClient && (
+            {zone.isClient && (
+                <div className="flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
+                    {/* 剪贴板粘贴按钮 - 只在客户端渲染 */}
                     <PasteButton
                         onPaste={() => { void zone.handleClipboardRead(); }}
                         isAnalyzing={zone.isAnalyzing}
                     />
-                )}
-                {/* 屏幕截图按钮 - 只在客户端渲染 */}
-                {zone.isClient && isScreenshotSupported(zone.isClient) && (
-                    <ScreenshotButton
-                        onScreenshot={() => { void zone.handleScreenshot(); }}
-                        isAnalyzing={zone.isAnalyzing}
-                        isScreenshotting={zone.isScreenshotting}
-                    />
-                )}
-            </div>
+                    {/* 屏幕截图按钮 - 只在客户端渲染 */}
+                    {isScreenshotSupported(zone.isClient) && (
+                        <ScreenshotButton
+                            onScreenshot={() => { void zone.handleScreenshot(); }}
+                            isAnalyzing={zone.isAnalyzing}
+                            isScreenshotting={zone.isScreenshotting}
+                        />
+                    )}
+                </div>
+            )}
         </div>
     );
 }

@@ -1,7 +1,9 @@
 import { useState } from "react";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { getApiErrorMessage } from "@/lib/error-message";
 import { toast } from "@/lib/feedback";
 import { frontendLogger } from "@/lib/frontend-logger";
+import { getQuestionSaveErrorMessage } from "@/lib/question/question-save-error";
 
 interface EditableFieldOptions<T> {
     /** 开始编辑时的初始值 */
@@ -32,7 +34,12 @@ export function useEditableField<T>({ read, save, logLabel, successMessage, fail
             toast.success(successMessage || t.common?.messages?.saveSuccess || 'Saved successfully');
         } catch (error) {
             frontendLogger.error('[ErrorDetail]', `Failed to save ${logLabel}`, { error });
-            toast.error(failureMessage || t.common?.messages?.saveFailed || 'Save failed');
+            const apiMessage = getApiErrorMessage(error);
+            if (apiMessage === 'QUESTION_SAVE_ARITHMETIC_ERROR') {
+                toast.error(getQuestionSaveErrorMessage(error, t));
+            } else {
+                toast.error(failureMessage || t.common?.messages?.saveFailed || 'Save failed');
+            }
         }
     };
 

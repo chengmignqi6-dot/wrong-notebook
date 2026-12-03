@@ -40,11 +40,19 @@ export function WrongAnswerCard({ item, saveFields, onEnlarge }: WrongAnswerCard
                         <SaveCancelButtons onSave={field.submit} onCancel={field.cancel} />
                     </div>
                 ) : (
-                    <div className="space-y-4">
-                        <Badge variant="secondary">{getMistakeStatusLabel(item.mistakeStatus, language)}</Badge>
-                        {item.wrongAnswerText ? <MarkdownRenderer content={item.wrongAnswerText} /> : <p className="text-sm text-muted-foreground italic">{t.detail?.noMistakeAnalysis || "No mistake analysis yet."}</p>}
+                    <div className="space-y-3.5">
+                        <Badge variant="secondary" className="rounded-full">{getMistakeStatusLabel(item.mistakeStatus, language)}</Badge>
+                        {item.wrongAnswerText ? (
+                            <div className="rounded-2xl bg-destructive/[0.04] px-4 py-3">
+                                <MarkdownRenderer content={item.wrongAnswerText} />
+                            </div>
+                        ) : (
+                            <p className="rounded-xl bg-secondary/45 px-3.5 py-2.5 text-sm text-muted-foreground">
+                                {t.detail?.noWrongAnswer || "未记录"}
+                            </p>
+                        )}
                         {item.wrongAnswerImageUrl && (
-                            <div className="pt-3">
+                            <div className="pt-1">
                                 <ToggleImage src={item.wrongAnswerImageUrl} alt={t.detail.wrongAnswerImageAlt} showLabel={t.detail.viewImage} hideLabel={t.detail.hideImage} visible={showImage} onVisibleChange={setShowImage} onEnlarge={onEnlarge} />
                             </div>
                         )}

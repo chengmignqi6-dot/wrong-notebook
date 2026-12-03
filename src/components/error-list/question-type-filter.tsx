@@ -19,24 +19,29 @@ export function QuestionTypeFilter({ value, onChange }: QuestionTypeFilterProps)
     };
 
     return (
-        <div className="flex flex-wrap gap-2">
-            {QUESTION_TYPES.map((type) => (
-                <Button
-                    key={type}
-                    type="button"
-                    variant={value.includes(type) ? "default" : "outline"}
-                    size="sm"
-                    className="rounded-full"
-                    onClick={() => toggle(type)}
-                >
-                    {t.questionType.names[type as QuestionType] || type}
-                </Button>
-            ))}
+        <div className="flex flex-wrap gap-1.5">
+            {QUESTION_TYPES.map((type) => {
+                const active = value.includes(type);
+                return (
+                    <Button
+                        key={type}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={active}
+                        className={active ? "rounded-full border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "rounded-full"}
+                        onClick={() => toggle(type)}
+                    >
+                        {t.questionType.names[type as QuestionType] || type}
+                    </Button>
+                );
+            })}
             <Button
                 type="button"
-                variant={value.includes(NO_QUESTION_TYPE) ? "default" : "outline"}
+                variant="outline"
                 size="sm"
-                className="rounded-full"
+                aria-pressed={value.includes(NO_QUESTION_TYPE)}
+                className={value.includes(NO_QUESTION_TYPE) ? "rounded-full border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "rounded-full"}
                 onClick={() => toggle(NO_QUESTION_TYPE)}
             >
                 {t.questionType.notSet}

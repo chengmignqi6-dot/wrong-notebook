@@ -1,10 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTimeZone } from "@/contexts/TimeZoneContext";
 import { formatDateTime } from "@/lib/date-time";
-import { ChevronDown, ChevronUp, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
+import { Award, ChevronDown, ChevronUp, Loader2, Plus, Sparkles, Trash2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import { useLanguage } from "@/contexts/LanguageContext";
 import { apiClient } from "@/lib/api-client";
 import { toast, confirmDialog } from "@/lib/feedback";
 import { isMastered } from "@/lib/mastery-status";
+import { hasSeenAhaMilestone, markAhaMilestoneSeen } from "@/lib/milestones";
 import type { MasteryStatus } from "@/lib/mastery-status";
 import type { PracticeHistoryResponse } from "@/types/api";
 
@@ -22,6 +23,8 @@ interface MasteryPanelProps {
     errorItemId: string;
     /** 复习状态加载或被后台评估更新后回调，用于同步页面上的状态标签 */
     onMasteryStatusChange?: (status: MasteryStatus) => void;
+    /** 练习记录变化后同步最新复习计划（下次复习日期与到期状态） */
+    onReviewScheduleChange?: (schedule: { reviewStage?: number; nextReviewAt?: string | null; isReviewDue?: boolean }) => void;
 }
 
 const POLL_INTERVAL_MS = 4000;
@@ -33,23 +36,46 @@ export const RESULT_BADGE_CLASS: Record<string, string> = {
     not_attempted: "bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-900",
 };
 
-export function MasteryPanel({ errorItemId, onMasteryStatusChange }: MasteryPanelProps) {
+export function MasteryPanel({ errorItemId, onMasteryStatusChange, onReviewScheduleChange }: MasteryPanelProps) {
     const { timeZone } = useTimeZone();
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const [data, setData] = useState<PracticeHistoryResponse | null>(null);
     const [expanded, setExpanded] = useState<string | null>(null);
     const [polls, setPolls] = useState(0);
     const [adding, setAdding] = useState(false);
+    // Aha-Moment ②：仅在首次或实时从薄弱/复习中跃迁至「精通」时触发克制完成态，避免日常反复打扰
+    const prevStatusRef = useRef<MasteryStatus | null>(null);
+    const [masteryAha, setMasteryAha] = useState<"first" | "promoted" | null>(null);
 
     const load = useCallback(() => {
         apiClient.get<PracticeHistoryResponse>(`/api/error-items/${errorItemId}/practice-records`)
             .then((result) => {
+                const prev = prevStatusRef.current;
+                const next = result.masteryStatus;
+                if (next === "mastered") {
+                    if (prev !== null && prev !== "mastered") {
+                        const firstEver = !hasSeenAhaMilestone("first-mastery");
+                        if (firstEver) markAhaMilestoneSeen("first-mastery");
+                        setMasteryAha(firstEver ? "first" : "promoted");
+                    } else if (prev === null && !hasSeenAhaMilestone("first-mastery")) {
+                        markAhaMilestoneSeen("first-mastery");
+                        setMasteryAha("first");
+                    }
+                }
+                prevStatusRef.current = next;
                 setData(result);
                 onMasteryStatusChange?.(result.masteryStatus);
+                if (result.nextReviewAt !== undefined) {
+                    onReviewScheduleChange?.({
+                        reviewStage: result.reviewStage,
+                        nextReviewAt: result.nextReviewAt,
+                        isReviewDue: result.isReviewDue,
+                    });
+                }
             })
             // 记录加载失败不影响详情页其他内容
             .catch(() => undefined);
-    }, [errorItemId, onMasteryStatusChange]);
+    }, [errorItemId, onMasteryStatusChange, onReviewScheduleChange]);
 
     useEffect(load, [load]);
 
@@ -110,9 +136,33 @@ export function MasteryPanel({ errorItemId, onMasteryStatusChange }: MasteryPane
                             </span>
                         </div>
                         <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
-                            <div className={`h-full ${barColor} transition-all`} style={{ width: `${percent}%` }} />
+                            <div className={`h-full rounded-full ${barColor} transition-all duration-300`} style={{ width: `${percent}%` }} />
                         </div>
-                        {data.masteryReason && <p className="text-sm text-muted-foreground">{data.masteryReason}</p>}
+                        {masteryAha && (
+                            <div
+                                className="aha-settle flex items-center gap-2.5 rounded-2xl border border-[#2E9E76]/30 bg-[#2E9E76]/[0.08] px-3.5 py-2.5"
+                                data-testid="aha-first-mastery"
+                            >
+                                <span className="aha-glow-once flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-[#2E9E76]/15 text-[#237A5B] dark:text-[#4CC496]">
+                                    <Award className="h-4 w-4" />
+                                </span>
+                                <div className="min-w-0 text-[13px] leading-snug">
+                                    <p className="font-semibold text-[#1E6B4F] dark:text-[#5CD3A5]">
+                                        {language === "en"
+                                            ? (masteryAha === "first" ? "First breakthrough: weak → mastered" : "Promoted to mastered")
+                                            : (masteryAha === "first" ? "首个薄弱练到精通！" : "这道题从薄弱练到精通了")}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {language === "en"
+                                            ? "This concept is now solid and will no longer clog daily practice."
+                                            : "这个知识点已经稳稳站住，后面不再重复刷它。"}
+                                    </p>
+                                </div>
+                            </div>
+                        )}
+                        {data.masteryReason && (
+                            <MarkdownRenderer content={data.masteryReason} className="text-sm text-muted-foreground [&>p]:mb-0" />
+                        )}
                         <p className="text-xs text-muted-foreground">{t.mastery.thresholdHint.replace("{threshold}", String(data.masteryThreshold))}</p>
                     </div>
                 )}

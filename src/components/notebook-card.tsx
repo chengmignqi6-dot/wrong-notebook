@@ -15,18 +15,18 @@ interface NotebookCardProps {
     itemLabel?: string;
 }
 
-/** 各学科的图标与配色，便于在列表中一眼区分 */
+/** 各学科的图标与护眼低饱和柔和配色，统一暖纸视觉氛围 */
 const SUBJECT_STYLE: Record<NotebookSubject, { icon: LucideIcon; className: string }> = {
-    math: { icon: Sigma, className: "bg-blue-100 text-blue-600 dark:bg-blue-500/15 dark:text-blue-300" },
-    english: { icon: Languages, className: "bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15 dark:text-emerald-300" },
-    chinese: { icon: BookText, className: "bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300" },
-    science: { icon: Microscope, className: "bg-violet-100 text-violet-600 dark:bg-violet-500/15 dark:text-violet-300" },
-    physics: { icon: Atom, className: "bg-amber-100 text-amber-600 dark:bg-amber-500/15 dark:text-amber-300" },
-    chemistry: { icon: FlaskConical, className: "bg-teal-100 text-teal-600 dark:bg-teal-500/15 dark:text-teal-300" },
-    biology: { icon: Leaf, className: "bg-lime-100 text-lime-700 dark:bg-lime-500/15 dark:text-lime-300" },
-    history: { icon: Landmark, className: "bg-orange-100 text-orange-600 dark:bg-orange-500/15 dark:text-orange-300" },
-    geography: { icon: Globe, className: "bg-cyan-100 text-cyan-600 dark:bg-cyan-500/15 dark:text-cyan-300" },
-    politics: { icon: Scale, className: "bg-red-100 text-red-600 dark:bg-red-500/15 dark:text-red-300" },
+    math: { icon: Sigma, className: "bg-[#FCEBE3] text-[#D84E24] dark:bg-[#F27244]/15 dark:text-[#FFA382]" },
+    english: { icon: Languages, className: "bg-[#E7F4EE] text-[#268462] dark:bg-[#3BB388]/15 dark:text-[#7CD6B4]" },
+    chinese: { icon: BookText, className: "bg-[#FBECEB] text-[#C44D46] dark:bg-[#E46C55]/15 dark:text-[#F4A193]" },
+    science: { icon: Microscope, className: "bg-[#EFEDF8] text-[#6B62A6] dark:bg-[#9D96CC]/15 dark:text-[#C5C0E8]" },
+    physics: { icon: Atom, className: "bg-[#FAF1DE] text-[#B87D1E] dark:bg-[#E5B24C]/15 dark:text-[#F4CE7C]" },
+    chemistry: { icon: FlaskConical, className: "bg-[#E6F2F4] text-[#2F7D8A] dark:bg-[#7DB2D1]/15 dark:text-[#A9D1E8]" },
+    biology: { icon: Leaf, className: "bg-[#EDF5E6] text-[#4E8534] dark:bg-[#8CC47A]/15 dark:text-[#B3DEA5]" },
+    history: { icon: Landmark, className: "bg-[#F9EFE3] text-[#B66A2B] dark:bg-[#D99580]/15 dark:text-[#EDBA9E]" },
+    geography: { icon: Globe, className: "bg-[#E8F1F6] text-[#3B7699] dark:bg-[#7DB2D1]/15 dark:text-[#A9D1E8]" },
+    politics: { icon: Scale, className: "bg-[#F9EAE6] text-[#BA4B39] dark:bg-[#E46C55]/15 dark:text-[#F4A193]" },
 };
 
 const DEFAULT_STYLE = { icon: BookOpen, className: "bg-accent text-accent-foreground" };
@@ -39,27 +39,27 @@ export function NotebookCard({ name, stage, subjectKey, errorCount, onClick, ite
         <div
             role="link"
             tabIndex={0}
-            className="group relative flex cursor-pointer items-center gap-4 rounded-2xl border bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="group relative flex cursor-pointer items-center gap-4 rounded-[20px] border border-border/80 bg-card p-5 shadow-apple transition-all duration-200 hover:-translate-y-0.5 hover:border-foreground/15 hover:shadow-apple-hover active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             onClick={onClick}
             onKeyDown={(e) => {
                 if (e.key === "Enter") onClick();
             }}
         >
-            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${iconClass}`}>
+            <div className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] ${iconClass}`}>
                 <Icon className="h-6 w-6" />
             </div>
 
             <div className="min-w-0 flex-1">
-                <h3 className="truncate font-semibold">{name}</h3>
-                <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-                    <span className="font-medium tabular-nums text-foreground">{errorCount}</span>
+                <h3 className="truncate text-[16px] font-semibold tracking-[-0.015em] text-foreground">{name}</h3>
+                <p className="mt-1 flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                    <span className="font-semibold tabular-nums text-foreground">{errorCount}</span>
                     {itemLabel}
-                    <span className="text-border">|</span>
+                    <span className="text-border">·</span>
                     <NotebookScopeLabel notebook={{ name, stage, subjectKey }} className="truncate" />
                 </p>
             </div>
 
-            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+            <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/70 transition-transform group-hover:translate-x-0.5" />
         </div>
     );
 }

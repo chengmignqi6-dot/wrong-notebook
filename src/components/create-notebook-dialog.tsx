@@ -16,6 +16,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useNotebookScopeLabels } from "@/components/notebook-scope-label";
 
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useWorkbench } from "@/contexts/WorkbenchContext";
 import { DEFAULT_NOTEBOOK_STAGE, NOTEBOOK_STAGES, STAGE_SUBJECTS, type NotebookStage, type NotebookSubject } from "@/lib/notebook-scope";
 import { apiClient } from "@/lib/api-client";
 import { toast } from "@/lib/feedback";
@@ -45,27 +46,46 @@ async function fetchAvailableTagSets(): Promise<string[]> {
 }
 
 export function CreateNotebookDialog({ open, onOpenChange, onCreate }: CreateNotebookDialogProps) {
+    const { currentStage } = useWorkbench();
+    const initialStage: NotebookStage = (currentStage as NotebookStage | null) || DEFAULT_NOTEBOOK_STAGE;
     const [name, setName] = useState("");
-    const [stage, setStage] = useState<NotebookStage>(DEFAULT_NOTEBOOK_STAGE);
-    const [subjectKey, setSubjectKey] = useState<NotebookSubject>(STAGE_SUBJECTS[DEFAULT_NOTEBOOK_STAGE][0]);
+    const [stage, setStage] = useState<NotebookStage>(initialStage);
+    const [subjectKey, setSubjectKey] = useState<NotebookSubject>(STAGE_SUBJECTS[initialStage][0]);
     const [tagSet, setTagSet] = useState("default");
     const [availableTagSets, setAvailableTagSets] = useState<string[]>(['default']);
     const [loading, setLoading] = useState(false);
     const { t } = useLanguage();
     const { stageLabel, subjectLabel } = useNotebookScopeLabels();
 
-    // 打开对话框时加载可用标签体系
+    // 打开对话框时加载可用标签体系，小学错题本自动优先选用青岛版 2025 体系
     useEffect(() => {
-        if (open) {
-            fetchAvailableTagSets().then(setAvailableTagSets);
-        }
-    }, [open]);
+        if (!open) return;
+        let cancelled = false;
+        const nextStage = (currentStage as NotebookStage | null) || DEFAULT_NOTEBOOK_STAGE;
+        fetchAvailableTagSets().then((sets) => {
+            if (cancelled) return;
+            setAvailableTagSets(sets);
+            setStage(nextStage);
+            setSubjectKey((prev) => (STAGE_SUBJECTS[nextStage].includes(prev) ? prev : STAGE_SUBJECTS[nextStage][0]));
+            if (nextStage === "primary" && sets.includes("qingdao")) {
+                setTagSet("qingdao");
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
+    }, [open, currentStage]);
 
     const handleStageChange = (value: NotebookStage) => {
         setStage(value);
         // 切换学段后，原学科不在可选范围内时改为该学段的第一个学科
         if (!STAGE_SUBJECTS[value].includes(subjectKey)) {
             setSubjectKey(STAGE_SUBJECTS[value][0]);
+        }
+        if (value === "primary" && availableTagSets.includes("qingdao")) {
+            setTagSet("qingdao");
+        } else if (value !== "primary" && tagSet === "qingdao") {
+            setTagSet("default");
         }
     };
 

@@ -6,9 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { GradeSemesterSelect } from "@/components/grade-semester-select";
+import { PaperGroupSelect } from "@/components/paper-group-select";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { apiClient } from "@/lib/api-client";
+import { QUESTION_TYPES } from "@/lib/question/question-type";
+import type { QuestionType } from "@/lib/question/question-type";
 import { toast } from "@/lib/feedback";
 import { getApiErrorMessage } from "@/lib/error-message";
 import { frontendLogger } from "@/lib/frontend-logger";
@@ -21,17 +25,25 @@ interface BatchEditDialogProps {
     onEdited: () => void;
 }
 
-/** 多选栏的「批量编辑」对话框：勾选要修改的字段后统一设置来源或年级学期 */
+const CLEAR_VALUE = "__clear__";
+
+/** 多选栏的「批量编辑」对话框：勾选要修改的字段后统一设置来源、年级学期、试卷类型或题型 */
 export function BatchEditDialog({ ids, open, onOpenChange, onEdited }: BatchEditDialogProps) {
     const { t } = useLanguage();
     const [changeSource, setChangeSource] = useState(false);
     const [source, setSource] = useState("");
     const [changeGrade, setChangeGrade] = useState(false);
     const [gradeSemester, setGradeSemester] = useState("");
+    const [changePaperLevel, setChangePaperLevel] = useState(false);
+    const [paperLevel, setPaperLevel] = useState("");
+    const [changeQuestionType, setChangeQuestionType] = useState(false);
+    const [questionType, setQuestionType] = useState("");
     const [saving, setSaving] = useState(false);
 
+    const hasSelection = changeSource || changeGrade || changePaperLevel || changeQuestionType;
+
     const handleSave = async () => {
-        if (!changeSource && !changeGrade) {
+        if (!hasSelection) {
             toast.error(t.notebook.batchEditNothing);
             return;
         }
@@ -41,12 +53,18 @@ export function BatchEditDialog({ ids, open, onOpenChange, onEdited }: BatchEdit
                 ids,
                 ...(changeSource ? { source: source.trim() || null } : {}),
                 ...(changeGrade ? { gradeSemester: gradeSemester || null } : {}),
+                ...(changePaperLevel ? { paperLevel: paperLevel || null } : {}),
+                ...(changeQuestionType ? { questionType: questionType || null } : {}),
             });
             toast.success(t.notebook.batchEditSuccess.replace("{count}", String(result.updated)));
             setChangeSource(false);
             setChangeGrade(false);
+            setChangePaperLevel(false);
+            setChangeQuestionType(false);
             setSource("");
             setGradeSemester("");
+            setPaperLevel("");
+            setQuestionType("");
             onOpenChange(false);
             onEdited();
         } catch (error) {
@@ -90,12 +108,47 @@ export function BatchEditDialog({ ids, open, onOpenChange, onEdited }: BatchEdit
                             disabled={!changeGrade || saving}
                         />
                     </div>
+                    <div className="space-y-2">
+                        <label className="flex items-center gap-2 text-sm font-medium">
+                            <Checkbox checked={changePaperLevel} onCheckedChange={(checked) => setChangePaperLevel(checked === true)} />
+                            {t.editor.paperLevel}
+                        </label>
+                        <PaperGroupSelect
+                            value={paperLevel}
+                            onChange={setPaperLevel}
+                            allowUnspecified
+                            disabled={!changePaperLevel || saving}
+                        />
+                    </div>
+                    <div className="space-y-2">
+                        <label className="flex items-center gap-2 text-sm font-medium">
+                            <Checkbox checked={changeQuestionType} onCheckedChange={(checked) => setChangeQuestionType(checked === true)} />
+                            {t.questionType.label}
+                        </label>
+                        <Select
+                            value={questionType || CLEAR_VALUE}
+                            onValueChange={(value) => setQuestionType(value === CLEAR_VALUE ? "" : value)}
+                            disabled={!changeQuestionType || saving}
+                        >
+                            <SelectTrigger>
+                                <SelectValue placeholder={t.questionType.notSet} />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={CLEAR_VALUE}>{t.questionType.notSet}</SelectItem>
+                                {QUESTION_TYPES.map((qt) => (
+                                    <SelectItem key={qt} value={qt}>
+                                        {t.questionType.names[qt as QuestionType] || qt}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
                         {t.common.cancel}
                     </Button>
-                    <Button onClick={handleSave} disabled={saving || (!changeSource && !changeGrade)}>
+                    <Button onClick={handleSave} disabled={saving || !hasSelection}>
                         {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
                         {saving ? t.notebook.batchEditSaving : t.notebook.batchEditConfirm}
                     </Button>

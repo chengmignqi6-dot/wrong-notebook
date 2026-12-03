@@ -28,7 +28,7 @@ export function ImageSourceButtons({ openSource, isAnalyzing }: ImageSourceButto
                     variant="outline"
                     onClick={() => openSource(source.key)}
                     disabled={isAnalyzing}
-                    className="flex h-auto flex-col gap-1 py-3"
+                    className="flex h-auto flex-col gap-1.5 rounded-2xl py-3.5"
                     aria-description={source.desc}
                 >
                     <source.icon className="h-6 w-6" />

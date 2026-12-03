@@ -10,8 +10,14 @@ import { locateByShortId } from "@/lib/short-id/short-id-client";
 import { isShortId } from "@/lib/short-id/short-id-format";
 import { parseSeqNoQuery } from "@/lib/seq-no/seq-no-format";
 
+import { cn } from "@/lib/utils";
+
+interface ShortIdLocatorProps {
+    className?: string;
+}
+
 /** 输入题目编号（6 位 ID 或流水号 #1000）直接跳转到题目详情 */
-export function ShortIdLocator() {
+export function ShortIdLocator({ className }: ShortIdLocatorProps = {}) {
     const { t } = useLanguage();
     const router = useRouter();
     const [value, setValue] = useState("");
@@ -39,19 +45,19 @@ export function ShortIdLocator() {
     };
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-1">
-            <div className="flex gap-2">
+        <form onSubmit={handleSubmit} className={cn("space-y-1", className)}>
+            <div className="flex items-center gap-2">
                 <Input
                     value={value}
                     onChange={(e) => { setValue(e.target.value); setError(null); }}
                     placeholder={t.shortId.locatePlaceholder}
                     maxLength={12}
-                    className="font-mono sm:max-w-xs"
+                    className="h-9 font-mono sm:w-52"
                     aria-label={t.shortId.locateTitle}
                 />
-                <Button type="submit" variant="outline" disabled={loading || !value.trim()}>
+                <Button type="submit" variant="outline" size="sm" className="h-9 shrink-0" disabled={loading || !value.trim()}>
                     {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <LocateFixed className="h-4 w-4" />}
-                    <span className="ml-2">{t.shortId.locate}</span>
+                    <span>{t.shortId.locate}</span>
                 </Button>
             </div>
             {error && <p className="text-xs text-destructive">{error}</p>}

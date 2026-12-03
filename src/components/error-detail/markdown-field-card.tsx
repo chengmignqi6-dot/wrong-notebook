@@ -49,7 +49,7 @@ export function MarkdownFieldCard({ title, value, onSave, logLabel, rows, placeh
                         <SaveCancelButtons onSave={field.submit} onCancel={field.cancel} />
                     </div>
                 ) : (!value && emptyText) ? (
-                    <p className="text-sm text-muted-foreground italic">{emptyText}</p>
+                    <p className="rounded-xl bg-secondary/45 px-3.5 py-2.5 text-sm text-muted-foreground">{emptyText}</p>
                 ) : <MarkdownRenderer content={value} className={contentClassName} />}
                 {children}
             </CardContent>

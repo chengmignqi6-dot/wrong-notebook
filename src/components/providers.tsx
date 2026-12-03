@@ -7,6 +7,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { MobileNavProvider } from "@/contexts/MobileNavContext";
 import { QuestionNumberingProvider } from "@/contexts/QuestionNumberingContext";
 import { TimeZoneProvider } from "@/contexts/TimeZoneContext";
+import { WorkbenchProvider } from "@/contexts/WorkbenchContext";
 import { AiConsentDialog } from "@/components/ai-consent-dialog";
 import { AppShell } from "@/components/app-shell";
 import { BackgroundTasksButton } from "@/components/background-tasks-button";
@@ -27,12 +28,14 @@ export function Providers({ children, timeZone, questionNumbering }: { children:
                     <LanguageProvider>
                         <TimeZoneProvider initialTimeZone={timeZone}>
                             <QuestionNumberingProvider initialNumbering={questionNumbering}>
-                                <OutdatedBrowserNotice />
-                                <AppShell>{children}</AppShell>
-                                <BackgroundTasksButton />
-                                <AiConsentDialog />
-                                <FeedbackHost />
-                                <ServiceWorkerRegister />
+                                <WorkbenchProvider>
+                                    <OutdatedBrowserNotice />
+                                    <AppShell>{children}</AppShell>
+                                    <BackgroundTasksButton />
+                                    <AiConsentDialog />
+                                    <FeedbackHost />
+                                    <ServiceWorkerRegister />
+                                </WorkbenchProvider>
                             </QuestionNumberingProvider>
                         </TimeZoneProvider>
                     </LanguageProvider>

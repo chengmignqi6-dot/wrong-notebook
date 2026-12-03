@@ -34,9 +34,16 @@ export default function ImportTasksPage() {
                 <PageLoading />
             ) : data.tasks.length === 0 && !data.batches?.length ? (
                 <EmptyState
+                    compact
                     icon={ScanText}
                     title={t.importTasks.empty}
-                    action={<Link href="/"><Button>{t.importTasks.backHome}</Button></Link>}
+                    description={t.importTasks.description}
+                    action={
+                        <>
+                            <Button asChild size="sm"><Link href="/add">{t.notebooks?.addError || "Add Error"}</Link></Button>
+                            <Button asChild size="sm" variant="outline"><Link href="/">{t.importTasks.backHome}</Link></Button>
+                        </>
+                    }
                 />
             ) : (
                 <>
@@ -47,19 +54,19 @@ export default function ImportTasksPage() {
                                 type="button"
                                 aria-pressed={filter === value}
                                 onClick={() => setFilter(value)}
-                                className={`rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                                className={`rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors ${
                                     filter === value
-                                        ? "border-primary bg-primary text-primary-foreground"
-                                        : "border-border bg-background hover:bg-muted"
+                                        ? "border-foreground bg-foreground text-background shadow-apple"
+                                        : "border-border bg-card text-foreground/80 hover:bg-muted"
                                 }`}
                             >
                                 {t.importTasks.filter[value]}
-                                <span className="ml-1.5 tabular-nums opacity-80">{view?.counts[value] ?? 0}</span>
+                                <span className="ml-1.5 tabular-nums opacity-75">{view?.counts[value] ?? 0}</span>
                             </button>
                         ))}
                     </div>
                     {view && view.tasks.length === 0 && view.batches.length === 0 ? (
-                        <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+                        <p className="rounded-[16px] border border-dashed border-border/90 bg-card/50 p-5 text-center text-sm text-muted-foreground">
                             {t.importTasks.filter.empty}
                         </p>
                     ) : (

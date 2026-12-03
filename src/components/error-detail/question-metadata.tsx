@@ -6,8 +6,10 @@ import { PaperGroupSelect } from "@/components/paper-group-select";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useTimeZone } from "@/contexts/TimeZoneContext";
 import { apiClient } from "@/lib/api-client";
-import { NO_QUESTION_TYPE, QUESTION_TYPES } from "@/lib/question/question-type";
+import { formatDateTime } from "@/lib/date-time";
+import { NO_QUESTION_TYPE, QUESTION_TYPES, normalizeQuestionType } from "@/lib/question/question-type";
 import { usePaperGroups } from "@/lib/hooks/use-paper-groups";
 import { EditButton, SaveCancelButtons, SectionHeader } from "./edit-controls";
 import type { ErrorItemDetail } from "./types";
@@ -30,6 +32,7 @@ interface MetadataForm {
 /** 题目信息：所属错题本、题型、年级学期、卷别 */
 export function QuestionMetadata({ item, onChanged }: QuestionMetadataProps) {
     const { t } = useLanguage();
+    const { timeZone } = useTimeZone();
     const notSet = t.common?.notSet || "Not set";
     const { groups } = usePaperGroups();
 
@@ -41,8 +44,16 @@ export function QuestionMetadata({ item, onChanged }: QuestionMetadataProps) {
 
     const questionTypeLabel = (key: string | null | undefined) => {
         if (!key) return notSet;
-        return t.questionType.names?.[key] || key;
+        const canonical = normalizeQuestionType(key) ?? key;
+        return t.questionType.names?.[canonical] || canonical;
     };
+
+    const nextReviewLabel = (() => {
+        if (item.nextReviewAt === undefined) return notSet;
+        if (item.nextReviewAt === null) return t.detail.reviewCompleted;
+        const dateStr = formatDateTime(item.nextReviewAt, "yyyy-MM-dd", timeZone);
+        return item.isReviewDue ? `${dateStr}（${t.detail.reviewDueToday}）` : dateStr;
+    })();
 
     const field = useEditableField<MetadataForm>({
         read: () => ({
@@ -71,9 +82,9 @@ export function QuestionMetadata({ item, onChanged }: QuestionMetadataProps) {
     const update = (fields: Partial<MetadataForm>) => field.setValue({ ...field.value, ...fields });
 
     return (
-        <div className="space-y-2 pt-4 border-t">
+        <div className="space-y-2.5 rounded-2xl bg-secondary/45 px-4 py-3.5">
             <SectionHeader
-                title={<h4 className="text-sm font-semibold">{t.detail?.questionInfo || "Question Info"}</h4>}
+                title={<h4 className="text-sm font-semibold text-foreground">{t.detail?.questionInfo || "Question Info"}</h4>}
                 actions={!field.editing && <EditButton onClick={field.start} ariaLabel={`${t.common?.edit || "Edit"} ${t.detail?.questionInfo || "Question Info"}`} />}
             />
             {field.editing ? (
@@ -96,12 +107,16 @@ export function QuestionMetadata({ item, onChanged }: QuestionMetadataProps) {
                     <SaveCancelButtons onSave={field.submit} onCancel={field.cancel} />
                 </div>
             ) : (
-                <div className="space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-muted-foreground">{t.notebooks?.title || "Notebook"}:</span><span className="font-medium">{item.subject?.name || notSet}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">{t.detail.source || "Source"}:</span><span className="font-medium">{item.source || notSet}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">{t.questionType.label || "Question Type"}:</span><span className="font-medium">{questionTypeLabel(item.questionType)}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">{t.editor.gradeSemester}:</span><span className="font-medium">{item.gradeSemester || notSet}</span></div>
-                    <div className="flex justify-between"><span className="text-muted-foreground">{t.filter.paperLevel}:</span><span className="font-medium">{groupName(item.paperLevel)}</span></div>
+                <div className="grid grid-cols-1 gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+                    <div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">{t.notebooks?.title || "Notebook"}</span><span className="font-medium text-foreground">{item.subject?.name || notSet}</span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">{t.detail.source || "Source"}</span><span className="font-medium text-foreground">{item.source || notSet}</span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">{t.questionType.label || "Question Type"}</span><span className="font-medium text-foreground">{questionTypeLabel(item.questionType)}</span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">{t.editor.gradeSemester}</span><span className="font-medium text-foreground">{item.gradeSemester || notSet}</span></div>
+                    <div className="flex items-center justify-between gap-2"><span className="text-muted-foreground">{t.filter.paperLevel}</span><span className="font-medium text-foreground">{groupName(item.paperLevel)}</span></div>
+                    <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">{t.detail.nextReview}</span>
+                        <span className={`font-medium tabular-nums ${item.isReviewDue ? "text-amber-600 dark:text-amber-400" : "text-foreground"}`}>{nextReviewLabel}</span>
+                    </div>
                 </div>
             )}
         </div>

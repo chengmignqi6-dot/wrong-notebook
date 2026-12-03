@@ -1,45 +1,28 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
-import { Input } from "@/components/ui/input";
+import { useState } from "react";
+import { ChevronDown, ChevronRight, SlidersHorizontal } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { AiConsentSetting } from "@/components/settings/ai-consent-setting";
 import { DuplicateThresholdSetting } from "@/components/settings/duplicate-threshold-setting";
 import { GeogebraPreferenceSetting } from "@/components/settings/geogebra-preference-setting";
 import { ImportPreferenceSetting } from "@/components/settings/import-preference-setting";
 import { MasteryThresholdSetting } from "@/components/settings/mastery-threshold-setting";
 import { MobileNavPreferenceSetting } from "@/components/settings/mobile-nav-preference-setting";
+import { PaperGroupSettings } from "@/components/settings/paper-group-settings";
 import { QuestionGradeSetting } from "@/components/settings/question-grade-setting";
 import { SvgAnimationPreferenceSetting } from "@/components/settings/svg-animation-preference-setting";
-import { QuestionNumberingSetting } from "@/components/settings/question-numbering-setting";
-import { FigureReviewSetting } from "@/components/settings/figure-review-setting";
-import { TimeZoneSetting } from "@/components/settings/time-zone-setting";
 import { useLanguage } from "@/contexts/LanguageContext";
-import { useQuestionNumbering } from "@/contexts/QuestionNumberingContext";
-import { useTimeZone } from "@/contexts/TimeZoneContext";
-import type { AppConfig } from "@/types/api";
 
-/** AI 识别超时的允许范围（秒） */
-const MIN_TIMEOUT_SECONDS = 120;
-const MAX_TIMEOUT_SECONDS = 600;
-
-interface GeneralSettingsProps {
-    config: AppConfig;
-    setConfig: Dispatch<SetStateAction<AppConfig>>;
-    isAdmin: boolean;
-    /** 配置加载或保存中时禁用全局设置 */
-    disabled: boolean;
-}
-
-/** 常规设置：界面语言、时区、AI 超时（管理员）以及个人偏好 */
-export function GeneralSettings({ config, setConfig, isAdmin, disabled }: GeneralSettingsProps) {
+/** 第一层日常偏好：默认只露语言；低频个人学习偏好与卷别分组默认折叠，避免干扰日常使用 */
+export function GeneralSettings() {
     const { t, language, setLanguage } = useLanguage();
-    const { timeZone } = useTimeZone();
-    const { numbering } = useQuestionNumbering();
-    const setTimeoutSeconds = (seconds: number) => setConfig(prev => ({ ...prev, timeouts: { ...prev.timeouts, analyze: seconds * 1000 } }));
+    const [showMore, setShowMore] = useState(false);
+    const copy = t.settings.layered.morePrefs;
 
     return (
-        <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
+        <div className="space-y-4 rounded-lg border bg-muted/30 p-4">
             <div className="space-y-2">
                 <Label>{t.settings?.language || "Language"}</Label>
                 <Select value={language} onValueChange={(val: 'zh' | 'en') => setLanguage(val)}>
@@ -53,45 +36,38 @@ export function GeneralSettings({ config, setConfig, isAdmin, disabled }: Genera
                 </Select>
             </div>
 
-            <TimeZoneSetting value={config.timeZone ?? timeZone} onChange={(value) => setConfig((current) => ({ ...current, timeZone: value }))} disabled={!isAdmin || disabled} />
+            <div className="border-t pt-3">
+                <button
+                    type="button"
+                    onClick={() => setShowMore((prev) => !prev)}
+                    aria-expanded={showMore}
+                    className="flex w-full items-center justify-between gap-2 rounded-md py-1 text-left transition-colors hover:text-primary"
+                >
+                    <span className="flex items-center gap-2 text-sm font-medium">
+                        <SlidersHorizontal className="h-4 w-4 text-muted-foreground" />
+                        {copy.title}
+                    </span>
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <span>{showMore ? copy.collapse : copy.expand}</span>
+                        {showMore ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+                    </span>
+                </button>
+                <p className="mt-1 text-xs text-muted-foreground">{copy.desc}</p>
 
-            <QuestionNumberingSetting value={config.questionNumbering ?? numbering} onChange={(value) => setConfig((current) => ({ ...current, questionNumbering: value }))} disabled={!isAdmin || disabled} />
-
-            <MobileNavPreferenceSetting />
-
-            <FigureReviewSetting value={config.figureReview === true} onChange={(value) => setConfig((current) => ({ ...current, figureReview: value }))} disabled={!isAdmin || disabled} />
-            {/* AI 超时是全局配置，只有管理员可以修改 */}
-            {isAdmin && (
-                <div className="space-y-2 pt-4 border-t">
-                    <Label>{t.settings?.general?.timeoutLabel || "AI Analysis Timeout (Seconds)"}</Label>
-                    <Input
-                        type="number"
-                        value={config.timeouts?.analyze ? config.timeouts.analyze / 1000 : ''}
-                        onChange={(e) => {
-                            // 输入时不限制范围，失去焦点时再校正
-                            const val = e.target.value === '' ? 0 : parseInt(e.target.value);
-                            setTimeoutSeconds(isNaN(val) ? 0 : val);
-                        }}
-                        onBlur={() => {
-                            const current = (config.timeouts?.analyze || 0) / 1000;
-                            const safe = Math.min(MAX_TIMEOUT_SECONDS, Math.max(MIN_TIMEOUT_SECONDS, current));
-                            if (safe !== current) setTimeoutSeconds(safe);
-                        }}
-                        min={MIN_TIMEOUT_SECONDS}
-                        max={MAX_TIMEOUT_SECONDS}
-                    />
-                    <p className="text-xs text-muted-foreground">
-                        {t.settings?.general?.timeoutDesc || "Increase this value if you experience frequent timeouts during AI analysis."}
-                    </p>
-                </div>
-            )}
-
-            <ImportPreferenceSetting />
-            <QuestionGradeSetting />
-            <SvgAnimationPreferenceSetting />
-            <GeogebraPreferenceSetting />
-            <DuplicateThresholdSetting />
-            <MasteryThresholdSetting />
+                {showMore && (
+                    <div className="mt-4 space-y-4">
+                        <PaperGroupSettings />
+                        <QuestionGradeSetting />
+                        <ImportPreferenceSetting />
+                        <MasteryThresholdSetting />
+                        <DuplicateThresholdSetting />
+                        <SvgAnimationPreferenceSetting />
+                        <GeogebraPreferenceSetting />
+                        <MobileNavPreferenceSetting />
+                        <AiConsentSetting />
+                    </div>
+                )}
+            </div>
         </div>
     );
 }

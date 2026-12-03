@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { useRouter } from "next/navigation";
-import { GitCompareArrows, Inbox, ListChecks, Printer, Search } from "lucide-react";
+import { Inbox, ListChecks, Printer, Search } from "lucide-react";
 import { ErrorItemCard } from "@/components/error-list/error-item-card";
 import { FilterMenu } from "@/components/error-list/filter-menu";
 import { PaperLevelFilter } from "@/components/error-list/paper-level-filter";
@@ -169,63 +169,57 @@ export function ErrorListContent({ subjectId, subjectName, tagSet = 'default', i
     }, [page, filters, fetchItems]);
 
     return (
-        <div className={`space-y-6 ${isSelectMode ? "pb-40 sm:pb-24" : ""}`}>
-            <div className="flex flex-col gap-3 lg:flex-row">
-                <div className="relative w-full lg:flex-1">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        placeholder={t.notebook.search}
-                        title={t.shortId.searchHint}
-                        className="h-10 rounded-xl bg-card pl-9"
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                        onKeyDown={async (e) => {
-                            // 输入完整短 ID 后回车，直接打开对应题目
-                            const value = search.trim();
-                            if (e.key !== "Enter" || !isShortId(value)) return;
-                            const id = await locateByShortId(value);
-                            if (id) router.push(`/error-items/${id}`);
-                        }}
-                    />
-                </div>
-                <div className="flex flex-wrap gap-2">
-                    <FilterMenu mastery={masteryFilter} timeRange={timeFilter} onMasteryChange={setMasteryFilter} onTimeRangeChange={setTimeFilter} />
-                    <Button variant="outline" size="sm" className="h-10" onClick={() => router.push(`/print-preview?${buildErrorListParams(filters).toString()}`)}>
-                        <Printer className="mr-2 h-4 w-4" />
-                        {t.notebook?.exportPrint || "Export for Print"}
-                    </Button>
-                    {!isSelectMode && (
-                        <Button variant="outline" size="sm" className="h-10" onClick={toggleSelectMode}>
-                            <GitCompareArrows className="mr-2 h-4 w-4" />
-                            {t.questionSimilarity.title}
+        <div className={`space-y-5 ${isSelectMode ? "pb-40 sm:pb-24" : ""}`}>
+            {/* 统一筛选工具栏：搜索 + 动作按钮 + 渐进式知识点/卷别/题型筛选 */}
+            <div className="space-y-3 rounded-[16px] border border-border/80 bg-card/85 p-3.5 shadow-apple">
+                <div className="flex flex-col gap-2.5 lg:flex-row">
+                    <div className="relative w-full lg:flex-1">
+                        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            placeholder={t.notebook.search}
+                            title={t.shortId.searchHint}
+                            className="h-10 rounded-xl bg-background/70 pl-9"
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            onKeyDown={async (e) => {
+                                // 输入完整短 ID 后回车，直接打开对应题目
+                                const value = search.trim();
+                                if (e.key !== "Enter" || !isShortId(value)) return;
+                                const id = await locateByShortId(value);
+                                if (id) router.push(`/error-items/${id}`);
+                            }}
+                        />
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                        <FilterMenu mastery={masteryFilter} timeRange={timeFilter} onMasteryChange={setMasteryFilter} onTimeRangeChange={setTimeFilter} />
+                        <Button variant="outline" size="sm" className="h-10 px-3.5" onClick={() => router.push(`/print-preview?${buildErrorListParams(filters).toString()}`)}>
+                            <Printer className="h-4 w-4" />
+                            {t.notebook?.exportPrint || "Export for Print"}
                         </Button>
-                    )}
-                    <Button variant={isSelectMode ? "secondary" : "outline"} size="sm" className="h-10" onClick={toggleSelectMode}>
-                        <ListChecks className="mr-2 h-4 w-4" />
-                        {isSelectMode ? (t.notebook?.cancelSelect || "Cancel") : (t.notebook?.selectMode || "Select")}
-                    </Button>
+                        <Button variant={isSelectMode ? "secondary" : "outline"} size="sm" className="h-10 px-3.5" onClick={toggleSelectMode}>
+                            <ListChecks className="h-4 w-4" />
+                            {isSelectMode ? (t.notebook?.cancelSelect || "Cancel") : (t.notebook?.selectMode || "Select")}
+                        </Button>
+                    </div>
                 </div>
-            </div>
 
-            {/* Advanced Filters Row */}
-            <div className="flex flex-col sm:flex-row gap-4 items-stretch sm:items-center">
-                <div className="w-full sm:w-auto">
+                <div className="flex flex-wrap items-center gap-2.5 border-t border-border/60 pt-3">
                     <KnowledgeFilter gradeSemester={gradeFilter} tag={selectedTag} onFilterChange={handleFilterChange} subjectName={subjectName} tagSet={tagSet} />
+                    <PaperLevelFilter value={paperLevelFilter} onChange={setPaperLevelFilter} />
                 </div>
-                <PaperLevelFilter value={paperLevelFilter} onChange={setPaperLevelFilter} />
-            </div>
 
-            <div className="space-y-2">
-                <span className="text-sm text-muted-foreground">{t.questionType.label}</span>
-                <QuestionTypeFilter value={questionTypesFilter} onChange={setQuestionTypesFilter} />
+                <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+                    <span className="shrink-0 text-xs font-medium text-muted-foreground">{t.questionType.label}</span>
+                    <QuestionTypeFilter value={questionTypesFilter} onChange={setQuestionTypesFilter} />
+                </div>
             </div>
 
             {selectedTag && (
-                <div className="flex items-center gap-2 p-3 bg-muted rounded-lg">
+                <div className="flex items-center gap-2 rounded-xl border border-border/70 bg-secondary/70 px-3.5 py-2.5">
                     <span className="text-sm text-muted-foreground">
                         {t.filter.filteringByTag || "Filtering by tag"}:
                     </span>
-                    <Badge variant="secondary" className="cursor-pointer" onClick={() => setSelectedTag(null)}>
+                    <Badge variant="secondary" className="cursor-pointer bg-card hover:bg-card/80" onClick={() => setSelectedTag(null)}>
                         {selectedTag}
                         <span className="ml-1 text-xs">×</span>
                     </Badge>
@@ -239,7 +233,7 @@ export function ErrorListContent({ subjectId, subjectName, tagSet = 'default', i
             {loading && items.length === 0 && (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                     {Array.from({ length: 6 }, (_, i) => (
-                        <div key={i} className="h-44 animate-pulse rounded-2xl bg-muted" />
+                        <div key={i} className="h-44 animate-pulse rounded-[20px] bg-muted" />
                     ))}
                 </div>
             )}

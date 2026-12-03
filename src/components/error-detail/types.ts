@@ -42,6 +42,10 @@ export interface ErrorItemDetail {
     geogebraCommands?: string | null;
     svgAnimation?: string | null;    // 中文版动画讲解
     svgAnimationEn?: string | null;  // 英文版动画讲解
+    /** 艾宾浩斯复习轮次与下次复习日期（与 /review 同口径） */
+    reviewStage?: number;
+    nextReviewAt?: string | null;
+    isReviewDue?: boolean;
 }
 
 /** 局部更新错题，同时合并到页面状态 */

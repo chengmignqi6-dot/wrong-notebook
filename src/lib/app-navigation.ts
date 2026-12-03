@@ -1,5 +1,5 @@
 import type { LucideIcon } from "lucide-react";
-import { BarChart3, BookOpen, CalendarCheck, FileText, LibraryBig, PlusCircle, Sparkles } from "lucide-react";
+import { BarChart3, BookOpen, CalendarCheck, FileText, Home, LibraryBig, PlusCircle, Sparkles } from "lucide-react";
 import type { translations } from "@/lib/translations";
 import { DEFAULT_MOBILE_NAV_FOURTH, isMobileNavFourth, type MobileNavFourth } from "@/lib/mobile-nav";
 
@@ -16,7 +16,15 @@ export interface NavItem {
 /** 登录、注册与打印页不显示导航 */
 export const BARE_PATHS: RegExp[] = [/^\/login/, /^\/register/, /^\/setup/, /^\/print-preview/, /^\/exams\/[^/]+\/print/];
 
-/** 底部导航与顶部导航共用的导航项列表 */
+/** 4 模块极简学习机主导航（今日工作台含录题 / 错题本 / 练卷 / 学情） */
+export const WORKBENCH_NAV_ITEMS: NavItem[] = [
+    { key: "workbench", href: "/", icon: Home, match: (p) => p === "/" || p.startsWith("/review") || p.startsWith("/add") || p.startsWith("/import-tasks") || p.startsWith("/import-batches") },
+    { key: "notebooks", href: "/notebooks", icon: BookOpen, match: (p) => p.startsWith("/notebooks") || p.startsWith("/error-items") },
+    { key: "exams", href: "/exams", icon: FileText, match: (p) => p.startsWith("/exams") || p.startsWith("/practice") || p.startsWith("/banks") },
+    { key: "stats", href: "/stats", icon: BarChart3, match: (p) => p.startsWith("/stats") || p.startsWith("/tags") },
+];
+
+/** 保留旧版完整导航项列表以兼容历史路由高亮与偏好设置 */
 export const NAV_ITEMS: NavItem[] = [
     { key: "home", href: "/", icon: PlusCircle, match: (p) => p === "/" },
     {

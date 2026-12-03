@@ -38,10 +38,10 @@ export function FilterMenu({ mastery, timeRange, onMasteryChange, onTimeRangeCha
     return (
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="h-10">
-                    <Filter className="mr-2 h-4 w-4" />
+                <Button variant="outline" size="sm" className="h-10 px-3.5">
+                    <Filter className="h-4 w-4" />
                     {t.notebook.filter}
-                    <ChevronDown className="ml-2 h-4 w-4" />
+                    <ChevronDown className="h-3.5 w-3.5 opacity-60" />
                 </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-48">

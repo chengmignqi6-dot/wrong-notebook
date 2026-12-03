@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useSession } from "next-auth/react";
 import { CheckCircle2, ListTodo, Loader2, XCircle } from "lucide-react";
+import { QuestionSummary } from "@/components/error-list/question-summary";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useLanguage } from "@/contexts/LanguageContext";
@@ -91,27 +92,35 @@ export function BackgroundTasksButton() {
                     </DialogHeader>
 
                     {tasks.length === 0 ? (
-                        <p className="py-6 text-center text-sm text-muted-foreground">{t.backgroundTasks.empty}</p>
+                        <div className="flex items-start gap-3 rounded-2xl border border-dashed border-border/85 bg-secondary/35 px-4 py-4">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
+                                <ListTodo className="h-4 w-4" />
+                            </div>
+                            <div className="min-w-0 space-y-0.5">
+                                <p className="text-sm font-semibold text-foreground">{t.backgroundTasks.empty}</p>
+                                <p className="text-xs leading-relaxed text-muted-foreground">{t.backgroundTasks.description}</p>
+                            </div>
+                        </div>
                     ) : (
-                        <ul className="space-y-2">
+                        <ul className="space-y-2.5">
                             {tasks.map((task) => (
-                                <li key={task.id} className="rounded-md border p-3 text-sm">
-                                    <div className="flex items-start gap-2">
+                                <li key={task.id} className={`rounded-2xl border p-3.5 text-sm ${task.status === "failed" ? "border-destructive/35 bg-destructive/[0.03]" : "border-border/80 bg-card"}`}>
+                                    <div className="flex items-start gap-2.5">
                                         {task.status === "running" && <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin text-primary" />}
-                                        {task.status === "succeeded" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-green-600" />}
+                                        {task.status === "succeeded" && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />}
                                         {task.status === "failed" && <XCircle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />}
-                                        <div className="min-w-0 flex-1 space-y-1">
-                                            <div className="font-medium">
+                                        <div className="min-w-0 flex-1 space-y-1.5">
+                                            <div className="font-semibold text-foreground">
                                                 {t.backgroundTasks.kinds[task.kind]}
                                                 <span className="font-normal text-muted-foreground"> · {t.backgroundTasks.status[task.status]}</span>
                                             </div>
-                                            {task.subject && <div className="break-words text-muted-foreground">{task.subject}</div>}
+                                            {task.subject && <QuestionSummary text={task.subject} maxLength={80} className="text-[13px] leading-relaxed text-muted-foreground" />}
                                             {task.progress && task.progress.total > 0 && (
                                                 <div className="space-y-1">
-                                                    <div className="h-1.5 overflow-hidden rounded bg-muted">
-                                                        <div className="h-full bg-primary transition-all" style={{ width: `${Math.round((task.progress.done / task.progress.total) * 100)}%` }} />
+                                                    <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                                                        <div className="h-full rounded-full bg-primary transition-all" style={{ width: `${Math.round((task.progress.done / task.progress.total) * 100)}%` }} />
                                                     </div>
-                                                    <div className="text-xs text-muted-foreground">
+                                                    <div className="text-xs text-muted-foreground tabular-nums">
                                                         {t.backgroundTasks.progress
                                                             .replace("{done}", String(task.progress.done))
                                                             .replace("{total}", String(task.progress.total))}
@@ -119,12 +128,16 @@ export function BackgroundTasksButton() {
                                                     </div>
                                                 </div>
                                             )}
-                                            {task.error && <div className="text-xs text-destructive">{errorText(task.error)}</div>}
-                                            <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground">
+                                            {task.error && (
+                                                <div className="rounded-xl bg-destructive/[0.07] px-3 py-1.5 text-xs leading-relaxed text-destructive">
+                                                    {errorText(task.error)}
+                                                </div>
+                                            )}
+                                            <div className="flex flex-wrap items-center gap-x-3 text-xs text-muted-foreground tabular-nums">
                                                 <span>{t.backgroundTasks.startedAt.replace("{time}", formatDateTime(task.startedAt, "HH:mm:ss", timeZone))}</span>
                                                 <span>{t.backgroundTasks.elapsed.replace("{time}", formatElapsed(task.startedAt, task.finishedAt, now))}</span>
                                                 {task.link && (
-                                                    <Link href={task.link} className="text-primary hover:underline" onClick={() => setOpen(false)}>
+                                                    <Link href={task.link} className="font-medium text-primary hover:underline" onClick={() => setOpen(false)}>
                                                         {t.backgroundTasks.view}
                                                     </Link>
                                                 )}

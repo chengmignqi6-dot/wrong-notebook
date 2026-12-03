@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, PencilLine, RotateCcw } from "lucide-react";
+import { QuestionSummary } from "@/components/error-list/question-summary";
 import { RegionThumbnail } from "@/components/import-batch/region-thumbnail";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useQuestionNo } from "@/contexts/QuestionNumberingContext";
+import { useNow } from "@/lib/hooks/use-now";
+import { estimateBatchRemainingSeconds, formatEtaText } from "@/lib/import/import-eta";
 import type { ImportBatchDetail } from "@/lib/import/import-batch-types";
 import type { ImportTaskSummary } from "@/lib/import/import-task-types";
 import { cn } from "@/lib/utils";
@@ -39,24 +42,36 @@ function StatusLine({ task }: { task: ImportTaskSummary }) {
 
 /** 开始解析后的统一进度与逐题结果：成功、重复、待校对、失败；只重试失败的题 */
 export function BatchProgress({ batch, image, pages, busy, onRetryFailed, onRetryOne, onConfirmAll }: BatchProgressProps) {
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
     const questionNoOf = useQuestionNo();
     const { counts } = batch;
+    const now = useNow(counts.active > 0);
     const finished = counts.total - counts.active;
     const estimate = counts.total ? Math.round((batch.tasks.reduce((sum, task) => sum + STAGE_ESTIMATE[task.status], 0) / counts.total) * 100) : 0;
+    const elapsedSec = counts.active > 0 ? Math.max(0, Math.floor((now - Date.parse(batch.createdAt)) / 1000)) : 0;
+    const batchEtaLabel = counts.active > 0
+        ? formatEtaText(estimateBatchRemainingSeconds(counts.active, finished, elapsedSec), language === "en" ? "en" : "zh")
+        : null;
     const items = new Map((batch.draft?.items ?? []).map((item, index) => [item.key, { item, index }]));
     const errors = t.errors as Record<string, unknown>;
 
     return (
         <div className="space-y-4">
-            <section className="space-y-3 rounded-xl border bg-card p-4" data-testid="batch-progress" data-phase={batch.phase}>
-                <div className="flex flex-wrap items-baseline justify-between gap-2">
-                    <p className="text-base font-semibold">{t.importBatch.progress.replace("{done}", String(finished)).replace("{total}", String(counts.total))}</p>
-                    <p className="text-xs text-muted-foreground">{t.importTasks.stageEstimate}</p>
+            <section className="space-y-3 rounded-[20px] border border-border/80 bg-card p-5 shadow-apple" data-testid="batch-progress" data-phase={batch.phase}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-base font-semibold text-foreground">{t.importBatch.progress.replace("{done}", String(finished)).replace("{total}", String(counts.total))}</p>
+                        {batchEtaLabel && (
+                            <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                                {batchEtaLabel}
+                            </span>
+                        )}
+                    </div>
+                    <p className="text-xs text-muted-foreground tabular-nums">{estimate}%</p>
                 </div>
                 <Progress value={estimate} aria-label={t.importTasks.stageEstimate} aria-valuetext={t.common.progress.estimated.replace("{percent}", String(estimate))} className="h-2" />
                 <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm" data-testid="batch-counts">
-                    <li className="text-green-700 dark:text-green-300">{t.importBatch.counts.saved.replace("{count}", String(counts.saved - counts.duplicate))}</li>
+                    <li className="text-emerald-700 dark:text-emerald-300">{t.importBatch.counts.saved.replace("{count}", String(counts.saved - counts.duplicate))}</li>
                     {counts.duplicate > 0 && <li className="text-muted-foreground">{t.importBatch.counts.duplicate.replace("{count}", String(counts.duplicate))}</li>}
                     {counts.review > 0 && <li className="text-primary">{t.importBatch.counts.review.replace("{count}", String(counts.review))}</li>}
                     {counts.failed > 0 && <li className="text-destructive">{t.importBatch.counts.failed.replace("{count}", String(counts.failed))}</li>}
@@ -66,7 +81,8 @@ export function BatchProgress({ batch, image, pages, busy, onRetryFailed, onRetr
                 <div className="flex flex-wrap gap-2">
                     {counts.failed > 0 && (
                         <Button type="button" size="sm" onClick={onRetryFailed} disabled={busy}>
-                            <RotateCcw className="mr-1 h-4 w-4" />{t.importBatch.retryFailed.replace("{count}", String(counts.failed))}
+                            <RotateCcw className="h-4 w-4" />
+                            {t.importBatch.retryFailed.replace("{count}", String(counts.failed))}
                         </Button>
                     )}
                     {counts.review > 0 && (
@@ -86,24 +102,43 @@ export function BatchProgress({ batch, image, pages, busy, onRetryFailed, onRetr
                         ? pages.find((page) => page.page === (entry.item.regions[0].page ?? pages[0].page)) ?? pages[0]
                         : null;
                     return (
-                        <li key={task.id} className={cn("flex gap-3 rounded-xl border bg-card p-3 text-sm", task.unread && task.status === "review" && "border-primary/50")} data-testid="batch-task" data-status={task.status}>
+                        <li
+                            key={task.id}
+                            className={cn(
+                                "flex gap-3 rounded-[16px] border border-border/80 bg-card p-3.5 text-sm shadow-apple",
+                                task.unread && task.status === "review" && "border-primary/50",
+                                task.status === "failed" && "border-destructive/35 bg-destructive/[0.02]",
+                            )}
+                            data-testid="batch-task"
+                            data-status={task.status}
+                        >
                             {image && entry && entry.item.regions.length > 0 && (
                                 <RegionThumbnail imageUrl={image.url} imageSize={image} regions={entry.item.regions} className="w-20 shrink-0 self-start sm:w-28" />
                             )}
                             {thumbPage && entry && (
                                 <RegionThumbnail imageUrl={thumbPage.url} imageSize={thumbPage} regions={entry.item.regions.filter((region) => (region.page ?? thumbPage.page) === thumbPage.page)} className="w-20 shrink-0 self-start sm:w-28" />
                             )}
-                            <div className="min-w-0 flex-1 space-y-1">
+                            <div className="min-w-0 flex-1 space-y-1.5">
                                 <div className="flex flex-wrap items-center justify-between gap-2">
-                                    <span className="font-medium">{t.importBatch.question.replace("{index}", String((entry?.index ?? 0) + 1))}</span>
+                                    <span className="font-semibold text-foreground">{t.importBatch.question.replace("{index}", String((entry?.index ?? 0) + 1))}</span>
                                     <StatusLine task={task} />
                                 </div>
-                                <p className="line-clamp-2 break-words text-muted-foreground">{task.excerpt || entry?.item.text}</p>
+                                {(task.excerpt || entry?.item.text) && (
+                                    <QuestionSummary
+                                        text={task.excerpt || entry?.item.text}
+                                        maxLength={120}
+                                        className="line-clamp-2 text-[14px] leading-[1.65] text-foreground/85"
+                                    />
+                                )}
                                 {task.status === "saved" && task.errorItemId && !task.duplicate && task.notebookName && (
                                     <p className="text-xs text-muted-foreground">{t.importTasks.savedTo.replace("{notebook}", task.notebookName).replace("{id}", questionNoOf({ shortId: task.errorItemShortId, seqNo: task.errorItemSeqNo }) || "-")}</p>
                                 )}
-                                {error && task.status === "failed" && <p className="text-xs text-destructive">{error}</p>}
-                                <div className="flex flex-wrap gap-2 pt-1">
+                                {error && task.status === "failed" && (
+                                    <p className="rounded-xl bg-destructive/[0.06] px-3 py-1.5 text-xs leading-relaxed text-destructive">
+                                        {error}
+                                    </p>
+                                )}
+                                <div className="flex flex-wrap gap-2 pt-0.5">
                                     {task.status === "review" && (
                                         <Button asChild size="sm"><Link href={`/import-tasks/${task.id}`}>{t.importBatch.review}</Link></Button>
                                     )}
@@ -112,7 +147,8 @@ export function BatchProgress({ batch, image, pages, busy, onRetryFailed, onRetr
                                     )}
                                     {task.status === "failed" && (
                                         <Button type="button" size="sm" variant="outline" onClick={() => onRetryOne(task)} disabled={busy}>
-                                            <RotateCcw className="mr-1 h-3 w-3" />{t.importTasks.retry}
+                                            <RotateCcw className="h-3.5 w-3.5" />
+                                            {t.importTasks.retry}
                                         </Button>
                                     )}
                                 </div>

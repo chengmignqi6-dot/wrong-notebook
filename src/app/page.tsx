@@ -1,192 +1,227 @@
 "use client";
 
-import { useState, Suspense, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
-import { Camera, FileUp, PenLine, Sparkles } from "lucide-react";
-import { BatchImportPanel } from "@/components/batch-import-panel";
-import { CorrectionEditor } from "@/components/correction-editor";
-import { DirectTextEditor } from "@/components/direct-text-editor";
-import { FileImportPanel } from "@/components/file-import/file-import-panel";
-import { HomeHero } from "@/components/home-hero";
-import { ImageCropper } from "@/components/image-cropper";
-import { ImportResultBanner } from "@/components/import-result-banner";
-import { PendingImportTask } from "@/components/import-tasks/pending-import-task";
-import { QuestionPartsBar } from "@/components/question-parts-bar";
-import { QuestionSaveError } from "@/components/question-save-error";
-import { TextInputZone } from "@/components/text-input-zone";
-import { UploadZone } from "@/components/upload-zone";
+import { Suspense, useCallback, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { ChildGradePicker } from "@/components/workbench/child-grade-picker";
+import { HomeRecorderCard } from "@/components/workbench/home-recorder-card";
+import { TodayFocusCard } from "@/components/workbench/today-focus-card";
+import { TodayHeroCard } from "@/components/workbench/today-hero-card";
+import { TodayImpactCard } from "@/components/workbench/today-impact-card";
 import { PageLoading } from "@/components/ui/page-loading";
-import { ProgressFeedback } from "@/components/ui/progress-feedback";
-import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useLanguage } from "@/contexts/LanguageContext";
+import { useTimeZone } from "@/contexts/TimeZoneContext";
+import { useWorkbench, type WorkbenchSummaryData } from "@/contexts/WorkbenchContext";
 import { apiClient } from "@/lib/api-client";
-import { frontendLogger } from "@/lib/frontend-logger";
+import { getApiErrorMessage } from "@/lib/error-message";
+import { toast } from "@/lib/feedback";
 import { usePageTitle } from "@/lib/page-title";
-import { MAX_QUESTION_PARTS, useQuestionImport } from "@/lib/hooks/use-question-import";
-import { useStoredChoice } from "@/lib/hooks/use-stored-choice";
-import { HOME_INPUT_MODES, INPUT_MODE_STORAGE_KEY } from "@/lib/ui-preferences";
-import type { HomeInputMode } from "@/lib/ui-preferences";
-import type { Notebook, PaginatedResponse } from "@/types/api";
 
-/** 直接录入（不经 AI）提交的内容 */
-interface DirectEntry {
-    questionText: string;
-    answerText: string;
-    analysis: string;
-    wrongAnswerText: string;
-    mistakeAnalysis: string;
-    mistakeStatus: string;
-    knowledgePoints: string[];
-    subjectId: string;
-    gradeSemester?: string;
-    paperLevel?: string;
+const EMPTY_SUMMARY: WorkbenchSummaryData = {
+    notebooks: [],
+    totalMistakes: 0,
+    todayMistakes: 0,
+    dueReviewCount: 0,
+    examCount: 0,
+    practiceRecordCount: 0,
+    levelIndex: 0,
+    mastery: { weak: 0, pass: 0, good: 0, mastered: 0 },
+    causes: { calculation: 0, reading: 0, method: 0, knowledge: 0 },
+    topWeakTags: [],
+    recentTips: [],
+    recentTipItems: [],
+};
+
+/** 结合应用时区生成「日期 + 温和时段问候」（Apple Health 式简洁顶栏锚点） */
+function formatTodayHeading(language: "zh" | "en", timeZone: string): string {
+    try {
+        const now = new Date();
+        const locale = language === "zh" ? "zh-CN" : "en-US";
+        const datePart = new Intl.DateTimeFormat(locale, {
+            timeZone,
+            month: "short",
+            day: "numeric",
+            weekday: "short",
+        }).format(now);
+        const hourStr = new Intl.DateTimeFormat("en-US", {
+            timeZone,
+            hour: "numeric",
+            hour12: false,
+        }).format(now);
+        const hour = Number(hourStr);
+        if (language === "zh") {
+            const greeting = hour < 12 ? "早上好" : hour < 18 ? "下午好" : "晚上好";
+            return `${datePart} · ${greeting}`;
+        }
+        const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+        return `${datePart} · ${greeting}`;
+    } catch {
+        return "";
+    }
 }
 
-function HomeContent() {
-    const { t } = useLanguage();
-    usePageTitle(t.pageTitle.home);
+function WorkbenchHomeContent() {
+    const { t, language } = useLanguage();
+    const { timeZone } = useTimeZone();
+    const router = useRouter();
     const searchParams = useSearchParams();
-    const initialNotebookId = searchParams.get("notebook");
-    const [notebooks, setNotebooks] = useState<Notebook[]>([]);
-    const [dueCount, setDueCount] = useState<number | null>(null);
-    // Input mode: "image" for photo upload, "text" for AI solve, "direct" for manual entry, "file" for question bank files
-    // 记住上次的录入方式
-    const [inputMode, setInputMode] = useStoredChoice<HomeInputMode>(INPUT_MODE_STORAGE_KEY, HOME_INPUT_MODES, "image");
-    // 拍照录入的错题来源，随任务保存
-    const [photoSource, setPhotoSource] = useState("");
+    usePageTitle(t.workbench.title);
 
-    const targetNotebookId = initialNotebookId;
-    const targetNotebook = targetNotebookId ? notebooks.find(n => n.id === targetNotebookId) : undefined;
+    const {
+        selectedSubjectId,
+        setSelectedSubjectId,
+        getCachedSummary,
+        fetchWorkbenchSummary,
+        refreshNotebooks,
+        invalidateWorkbench,
+    } = useWorkbench();
 
-    const flow = useQuestionImport({
-        logPrefix: '[Home]',
-        analyzeSubjectId: targetNotebookId,
-        importSubjectId: initialNotebookId,
-        textNotebook: targetNotebook && { id: targetNotebook.id, name: targetNotebook.name },
-        source: photoSource.trim() || null,
-    });
+    const legacyNotebookParam = searchParams.get("notebook");
+    const [recorderExpanded, setRecorderExpanded] = useState(Boolean(legacyNotebookParam));
+    const [loading, setLoading] = useState(() => !getCachedSummary(selectedSubjectId));
+    const [creatingTodayExam, setCreatingTodayExam] = useState(false);
+
+    // 兼容旧链接 /?notebook=xxx：直接在首页切换至该科目并展开嵌入式录题区
+    useEffect(() => {
+        if (legacyNotebookParam) {
+            setSelectedSubjectId(legacyNotebookParam);
+        }
+    }, [legacyNotebookParam, setSelectedSubjectId]);
+
+    const loadSummary = useCallback(async (subjectId: string, force = false) => {
+        if (!getCachedSummary(subjectId)) {
+            setLoading(true);
+        }
+        try {
+            await fetchWorkbenchSummary(subjectId, { force });
+        } finally {
+            setLoading(false);
+        }
+    }, [fetchWorkbenchSummary, getCachedSummary]);
 
     useEffect(() => {
-        // Fetch notebooks for auto-selection
-        apiClient.get<Notebook[]>("/api/notebooks")
-            .then(data => setNotebooks(data))
-            .catch(err => frontendLogger.error('[Home]', 'Failed to fetch notebooks', { error: err }));
-        apiClient.get<PaginatedResponse<unknown>>("/api/review/due?pageSize=1")
-            .then(data => setDueCount(data.total))
-            .catch(err => frontendLogger.error('[Home]', 'Failed to fetch due reviews', { error: err }));
-    }, []);
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- 进入首页或切换科目时秒读缓存并静默刷新
+        void loadSummary(selectedSubjectId);
+    }, [selectedSubjectId, loadSummary]);
 
-    const handleDirectSave = async (data: DirectEntry): Promise<void> => {
-        flow.setAnalysisStep('saving');
-        await flow.saveQuestion({
-            ...data,
-            wrongAnswerText: data.wrongAnswerText || null,
-            mistakeAnalysis: data.mistakeAnalysis || null,
-            mistakeStatus: data.mistakeStatus || "unknown",
-            originalImageUrl: "",
+    const handleRecorded = useCallback(() => {
+        invalidateWorkbench();
+        void refreshNotebooks();
+        void loadSummary(selectedSubjectId, true);
+    }, [invalidateWorkbench, refreshNotebooks, loadSummary, selectedSubjectId]);
+
+    const handleToggleRecorder = () => {
+        setRecorderExpanded((prev) => {
+            const next = !prev;
+            if (next) {
+                window.setTimeout(() => {
+                    document.getElementById("home-recorder")?.scrollIntoView({ behavior: "smooth", block: "start" });
+                }, 60);
+            }
+            return next;
         });
-        flow.setAnalysisStep('idle');
     };
 
-    const totalItems = notebooks.reduce((sum, n) => sum + (n._count?.errorItems || 0), 0);
-    const inputModes = [
-        { value: "image" as const, icon: Camera, label: t.app?.uploadImage || "Take Photo" },
-        { value: "text" as const, icon: Sparkles, label: t.app?.manualInput || "Manual Input" },
-        { value: "file" as const, icon: FileUp, label: t.app?.fileImport || "Import File" },
-        { value: "direct" as const, icon: PenLine, label: t.app?.directInput || "Manual Entry" },
-    ];
+    const cached = getCachedSummary(selectedSubjectId);
+    const summary = cached ?? EMPTY_SUMMARY;
+
+    const handleQuickTodayExam = async () => {
+        setCreatingTodayExam(true);
+        try {
+            const hasToday = summary.todayMistakes > 0;
+            const paper = await apiClient.post<{ id: string }>("/api/exams", {
+                ...(selectedSubjectId ? { subjectIds: [selectedSubjectId] } : {}),
+                dateRange: hasToday ? "today" : "last7days",
+                scope: "all",
+                count: 10,
+                mode: "generate",
+                difficulty: "medium",
+                language,
+            });
+            router.push(`/exams/${paper.id}`);
+        } catch (error) {
+            const msg = getApiErrorMessage(error);
+            toast.error(msg === "NO_SOURCE_ITEMS" ? t.exam.noSource : (msg || t.common.error));
+        } finally {
+            setCreatingTodayExam(false);
+        }
+    };
+
+    if (loading && !cached) {
+        return <PageLoading label={t.common.loading} />;
+    }
+
+    const todayHeading = formatTodayHeading(language, timeZone);
 
     return (
-        <main className="min-h-screen">
-            <ProgressFeedback status={flow.analysisStep} completed={flow.completedStages} />
+        <main className="mx-auto max-w-7xl space-y-5 px-4 py-5 md:px-6 md:py-7 lg:px-8">
+            {/* 顶部轻语境条：今日日期问候 + 学科胶囊 + 全站唯一孩子年级设置 */}
+            <header className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:gap-3.5">
+                    {todayHeading && (
+                        <span className="shrink-0 text-[13px] font-medium text-muted-foreground">
+                            {todayHeading}
+                        </span>
+                    )}
+                    <div className="no-scrollbar flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border/80 bg-card/90 p-1 shadow-apple">
+                        <button
+                            type="button"
+                            onClick={() => setSelectedSubjectId("")}
+                            className={`min-h-[34px] shrink-0 rounded-full px-3.5 py-1 text-[13px] transition-all duration-150 ${
+                                selectedSubjectId === ""
+                                    ? "bg-foreground font-semibold text-background shadow-xs"
+                                    : "font-medium text-muted-foreground hover:text-foreground"
+                            }`}
+                        >
+                            {t.workbench.allSubjects}
+                        </button>
+                        {summary.notebooks.map((nb) => (
+                            <button
+                                key={nb.id}
+                                type="button"
+                                onClick={() => setSelectedSubjectId(nb.id)}
+                                className={`min-h-[34px] shrink-0 rounded-full px-3.5 py-1 text-[13px] transition-all duration-150 ${
+                                    selectedSubjectId === nb.id
+                                        ? "bg-foreground font-semibold text-background shadow-xs"
+                                        : "font-medium text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                {nb.name}
+                                <span className="ml-1.5 tabular-nums opacity-65">{nb._count.errorItems}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
 
-            <div className={`mx-auto space-y-6 px-4 py-6 md:px-8 md:py-8 ${flow.step === "review" ? "max-w-6xl" : "max-w-4xl"}`}>
-                <QuestionSaveError message={flow.saveError} onDismiss={flow.dismissSaveError} />
-                {flow.step === "upload" && (
-                    <>
-                        <HomeHero
-                            notebookCount={notebooks.length}
-                            itemCount={totalItems}
-                            dueCount={dueCount}
-                            targetNotebook={initialNotebookId ? targetNotebook?.name : undefined}
-                        />
+                <div className="shrink-0">
+                    <ChildGradePicker />
+                </div>
+            </header>
 
-                        <div className="space-y-4">
-                            <SegmentedControl options={inputModes} value={inputMode} onChange={setInputMode} />
+            {/* 问题 ①：今天到期几道？ + 唯一品牌橙红主行动 + 掌握环与成长阶梯 */}
+            <TodayHeroCard
+                summary={summary}
+                recorderExpanded={recorderExpanded}
+                creatingTodayExam={creatingTodayExam}
+                onCreateTodayExam={handleQuickTodayExam}
+                onToggleRecorder={handleToggleRecorder}
+            />
 
-                            {flow.pendingTask && (
-                                <PendingImportTask task={flow.pendingTask} onRefresh={flow.refreshPendingTask} onDismiss={flow.dismissPendingTask} />
-                            )}
+            {/* 首页内置快捷录题面板（默认折叠零占位，点击拍照录错题原地展开） */}
+            <HomeRecorderCard
+                expanded={recorderExpanded}
+                onExpandedChange={setRecorderExpanded}
+                preferredNotebookId={selectedSubjectId || undefined}
+                onRecorded={handleRecorded}
+            />
 
-                            {flow.lastImported && (
-                                <ImportResultBanner imported={flow.lastImported} onDismiss={flow.dismissImported} />
-                            )}
-
-                            {flow.batchImages ? (
-                                <BatchImportPanel
-                                    images={flow.batchImages}
-                                    subjectId={initialNotebookId}
-                                    source={photoSource}
-                                    onClose={flow.closeBatch}
-                                />
-                            ) : inputMode === "image" ? (
-                                <>
-                                {flow.parts.length > 0 && (
-                                    <QuestionPartsBar
-                                        parts={flow.parts.map((part) => part.dataUrl)}
-                                        busy={flow.isBusy}
-                                        onFinish={() => void flow.finishParts()}
-                                        onDiscard={flow.discardParts}
-                                    />
-                                )}
-                                <UploadZone onImageSelect={flow.selectImage} onImagesSelect={flow.selectImages} isAnalyzing={flow.isBusy} source={photoSource} onSourceChange={setPhotoSource} />
-                            </>
-                            ) : inputMode === "text" ? (
-                                <TextInputZone
-                                    onSubmit={flow.submitText}
-                                    isAnalyzing={flow.isBusy}
-                                    defaultNotebookName={targetNotebook?.name}
-                                    onCreateBatch={flow.createTextBatch}
-                                    creatingBatch={flow.creatingBatch}
-                                    onSwitchToFileImport={() => setInputMode("file")}
-                                />
-                            ) : inputMode === "file" ? (
-                                <FileImportPanel defaultNotebookId={targetNotebookId || undefined} />
-                            ) : (
-                                <DirectTextEditor
-                                    onSubmit={handleDirectSave}
-                                    defaultNotebookId={targetNotebookId || undefined}
-                                    defaultNotebookName={targetNotebook?.name}
-                                    isSaving={flow.analysisStep === 'saving'}
-                                />
-                            )}
-                        </div>
-                    </>
-                )}
-
-                {flow.croppingImage && (
-                    <ImageCropper
-                        imageSrc={flow.croppingImage}
-                        open={flow.isCropperOpen}
-                        onClose={flow.closeCropper}
-                        onRegionsSelected={flow.cropRegions}
-                        allowMulti={flow.parts.length === 0}
-                        onAutoSplit={flow.parts.length === 0 ? flow.autoSplitImage : undefined}
-                        onAddPart={flow.parts.length < MAX_QUESTION_PARTS - 1 ? flow.addPart : undefined}
-                        partCount={flow.parts.length}
-                    />
-                )}
-
-                {flow.step === "review" && flow.parsedData && (
-                    <CorrectionEditor
-                        initialData={flow.parsedData}
-                        onSave={flow.saveReviewed}
-                        onCancel={flow.cancelReview}
-                        imagePreview={flow.currentImage}
-                        initialSubjectId={targetNotebookId || undefined}
-                        aiTimeout={flow.aiTimeout}
-                    />
-                )}
+            {/* 首屏下半区黄金双栏：左回答问题 ②「先练哪个知识点」，右回答问题 ③「练完有什么变化」 */}
+            <div className="grid gap-5 md:grid-cols-12">
+                <div className="md:col-span-7">
+                    <TodayFocusCard summary={summary} selectedSubjectId={selectedSubjectId} />
+                </div>
+                <div className="md:col-span-5">
+                    <TodayImpactCard summary={summary} />
+                </div>
             </div>
         </main>
     );
@@ -195,7 +230,7 @@ function HomeContent() {
 export default function Home() {
     return (
         <Suspense fallback={<PageLoading />}>
-            <HomeContent />
+            <WorkbenchHomeContent />
         </Suspense>
     );
 }

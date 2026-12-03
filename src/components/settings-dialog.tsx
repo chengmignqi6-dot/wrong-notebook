@@ -4,7 +4,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import type { ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "next-auth/react";
-import { AlertTriangle, BarChart3, Bot, Info, Languages, Loader2, MessageSquareText, Settings, Shield, User, Wand2 } from "lucide-react";
+import { ChevronRight, Database, GraduationCap, Info, Loader2, Settings, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
     Dialog,
@@ -15,21 +15,12 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { UserManagement } from "@/components/admin/user-management";
 import { AboutSettings } from "@/components/settings/about-settings";
 import { AccountSettings } from "@/components/settings/account-settings";
-import { AiProviderSettings } from "@/components/settings/ai-provider-settings";
-import { CnmTagImportSettings } from "@/components/settings/cnm-tag-import-settings";
-import { DangerZoneSettings } from "@/components/settings/danger-zone-settings";
-import { DeleteAccountSettings } from "@/components/settings/delete-account-settings";
-import { AiConsentSetting } from "@/components/settings/ai-consent-setting";
+import { AdvancedSettingsPanel } from "@/components/settings/advanced-settings-panel";
 import { DataBackupSettings } from "@/components/settings/data-backup-settings";
-import { DebugLogSettings } from "@/components/settings/debug-log-settings";
 import { GeneralSettings } from "@/components/settings/general-settings";
-import { PaperGroupSettings } from "@/components/settings/paper-group-settings";
-import { PromptSettings } from "@/components/settings/prompt-settings";
-import { TelemetrySettings } from "@/components/settings/telemetry/telemetry-settings";
-import { TtsSettings } from "@/components/settings/tts-settings";
+import { TextbookScopeSummary } from "@/components/settings/textbook-scope-summary";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useQuestionNumbering } from "@/contexts/QuestionNumberingContext";
 import { useTimeZone } from "@/contexts/TimeZoneContext";
@@ -51,13 +42,18 @@ interface SettingsTabProps {
 
 function SettingsTab({ value, icon, label }: SettingsTabProps) {
     return (
-        <TabsTrigger value={value} className="shrink-0 gap-1 px-2 text-xs sm:gap-2 sm:px-3 sm:text-sm">
+        <TabsTrigger value={value} className="shrink-0 gap-1.5 px-3 text-xs sm:text-sm">
             {icon}
             <span className="whitespace-nowrap">{label}</span>
         </TabsTrigger>
     );
 }
 
+/**
+ * 分层设置对话框：
+ * - 第一层（家长日常）：孩子年级学期与账号、教材版本摘要、数据备份导出、关于（仅 3 个清晰页签）
+ * - 第二层（高级 / 管理员，默认收起）：AI 提供商、提示词、部署级系统参数、用户管理、带前置解锁确认的危险操作
+ */
 export function SettingsDialog() {
     const { setTimeZone } = useTimeZone();
     const { setNumbering } = useQuestionNumbering();
@@ -68,6 +64,7 @@ export function SettingsDialog() {
     const { t } = useLanguage();
     const router = useRouter();
     const [open, setOpen] = useState(false);
+    const [showAdvanced, setShowAdvanced] = useState(false);
     const dialogContentRef = useRef<HTMLDivElement>(null);
     const [saving, setSaving] = useState(false);
     const [loading, setLoading] = useState(false);
@@ -86,10 +83,16 @@ export function SettingsDialog() {
 
     useEffect(() => {
         if (open) {
-            // eslint-disable-next-line react-hooks/set-state-in-effect -- 数据请求：进入页面或条件变化时加载，请求前后更新加载状态和结果
+            // eslint-disable-next-line react-hooks/set-state-in-effect -- 打开设置弹窗时拉取最新配置
             fetchSettings();
         }
     }, [open, fetchSettings]);
+
+    const handleOpenChange = (nextOpen: boolean) => {
+        setOpen(nextOpen);
+        // 每次关闭后回到第一层日常设置，避免下次家长一打开直接面对技术参数或危险操作
+        if (!nextOpen) setShowAdvanced(false);
+    };
 
     const handleSaveSettings = async (section: SettingsSection) => {
         const validationError = validateAiConfig(config, t);
@@ -123,8 +126,10 @@ export function SettingsDialog() {
         </Button>
     );
 
+    const layered = t.settings.layered;
+
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogTrigger asChild>
                 <Button variant="ghost" size="icon" className="rounded-full text-foreground">
                     <Settings className="h-5 w-5" />
@@ -135,94 +140,80 @@ export function SettingsDialog() {
                 <DialogHeader>
                     <DialogTitle>{t.settings?.title || "Settings"}</DialogTitle>
                     <DialogDescription>
-                        {t.settings?.desc || 'Manage your preferences and data.'}
+                        {showAdvanced
+                            ? (isAdmin ? layered.advanced.adminDesc : layered.advanced.userDesc)
+                            : layered.dailyDesc}
                     </DialogDescription>
                 </DialogHeader>
 
-                <Tabs defaultValue="general" className="w-full">
-                    <TabsList className="sticky top-0 z-10 flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto bg-card py-1 sm:justify-center">
-                        <SettingsTab value="general" icon={<Languages className="h-4 w-4" />} label={t.settings?.tabs?.general || "General"} />
-                        <SettingsTab value="account" icon={<User className="h-4 w-4" />} label={t.settings?.tabs?.account || "Account"} />
-                        {isAdmin && (
-                            <>
-                                <SettingsTab value="ai" icon={<Bot className="h-4 w-4" />} label={t.settings?.tabs?.ai || "AI Provider"} />
-                                <SettingsTab value="prompts" icon={<MessageSquareText className="h-4 w-4" />} label={t.settings?.tabs?.prompts || "Prompts"} />
-                                <SettingsTab value="admin" icon={<Shield className="h-4 w-4" />} label={t.settings?.tabs?.admin || "User Management"} />
-                            </>
-                        )}
-                        <SettingsTab value="danger" icon={<AlertTriangle className="h-4 w-4" />} label={t.settings?.tabs?.danger || "Danger"} />
-                        <SettingsTab value="about" icon={<Info className="h-4 w-4" />} label={t.settings?.tabs?.about || "About"} />
-                    </TabsList>
+                {showAdvanced ? (
+                    <AdvancedSettingsPanel
+                        isAdmin={isAdmin}
+                        config={config}
+                        setConfig={setConfig}
+                        loading={loading}
+                        saving={saving}
+                        onSave={handleSaveSettings}
+                        renderSaveButton={saveButton}
+                        onBack={() => {
+                            setShowAdvanced(false);
+                            dialogContentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        onNavigate={(path) => {
+                            handleOpenChange(false);
+                            router.push(path);
+                        }}
+                    />
+                ) : (
+                    <div className="space-y-4">
+                        <Tabs defaultValue="daily" className="w-full">
+                            <TabsList className="sticky top-0 z-10 flex h-auto w-full max-w-full justify-start gap-1 overflow-x-auto bg-card py-1 sm:justify-center">
+                                <SettingsTab value="daily" icon={<GraduationCap className="h-4 w-4" />} label={layered.tabs.daily} />
+                                <SettingsTab value="backup" icon={<Database className="h-4 w-4" />} label={layered.tabs.backup} />
+                                <SettingsTab value="about" icon={<Info className="h-4 w-4" />} label={t.settings?.tabs?.about || "About"} />
+                            </TabsList>
 
-                    <TabsContent value="general" className="space-y-4 py-4">
-                        <GeneralSettings config={config} setConfig={setConfig} isAdmin={isAdmin} disabled={loading || saving} />
-                        <PaperGroupSettings />
-                        {isAdmin && saveButton(t.settings?.save || "Save Settings", "general")}
-                    </TabsContent>
+                            <TabsContent value="daily" className="space-y-4 py-4">
+                                <AccountSettings />
+                                <TextbookScopeSummary onNavigate={() => handleOpenChange(false)} />
+                                <GeneralSettings />
+                            </TabsContent>
 
-                    <TabsContent value="account" className="space-y-4 py-4">
-                        <AccountSettings />
-                        <AiConsentSetting />
-                    </TabsContent>
+                            <TabsContent value="backup" className="space-y-4 py-4">
+                                <DataBackupSettings isAdmin={isAdmin} userId={userId} userEmail={userEmail} />
+                            </TabsContent>
 
-                    <TabsContent value="ai" className="space-y-4 py-4">
-                        <AiProviderSettings config={config} setConfig={setConfig} loading={loading} saving={saving} onSave={() => handleSaveSettings("ai")} />
-                        {!loading && <TtsSettings config={config} setConfig={setConfig} saving={saving} onSave={() => handleSaveSettings("tts")} />}
-                    </TabsContent>
+                            <TabsContent value="about" className="space-y-4 py-4">
+                                <AboutSettings />
+                            </TabsContent>
+                        </Tabs>
 
-                    <TabsContent value="prompts" className="space-y-4 py-4">
-                        <PromptSettings
-                            config={config}
-                            onUpdate={(type, value) => setConfig(prev => ({ ...prev, prompts: { ...prev.prompts, [type]: value } }))}
-                        />
-                        {saveButton(t.settings?.prompts?.save || "Save Prompt Settings", "prompts")}
-                    </TabsContent>
-
-                    {isAdmin && (
-                        <TabsContent value="admin" className="space-y-4 py-4">
-                            <Button
-                                variant="outline"
-                                className="w-full justify-start gap-2"
+                        {/* 仅在主动寻找时进入的高级/管理员入口，与家长日常设置物理隔离 */}
+                        <div className="border-t pt-4">
+                            <button
+                                type="button"
                                 onClick={() => {
-                                    setOpen(false);
-                                    router.push("/admin");
+                                    setShowAdvanced(true);
+                                    dialogContentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
                                 }}
+                                className="flex w-full items-center justify-between gap-3 rounded-lg border border-dashed border-border/90 bg-muted/20 px-4 py-3 text-left transition-colors hover:border-foreground/25 hover:bg-muted/45"
                             >
-                                <BarChart3 className="h-4 w-4" />
-                                {t.admin?.dashboard?.title || "Admin Dashboard"}
-                            </Button>
-                            <Button
-                                variant="outline"
-                                className="w-full justify-start gap-2"
-                                onClick={() => {
-                                    setOpen(false);
-                                    router.push("/setup");
-                                }}
-                            >
-                                <Wand2 className="h-4 w-4" />
-                                {t.setup.rerun}
-                            </Button>
-                            <TelemetrySettings />
-                            <DebugLogSettings />
-                            <CnmTagImportSettings />
-                            <div className="border-t pt-4">
-                                <UserManagement />
-                            </div>
-                        </TabsContent>
-                    )}
-
-                    <TabsContent value="danger" className="space-y-4 py-4">
-                        <div className="space-y-3">
-                            <DataBackupSettings isAdmin={isAdmin} userId={userId} userEmail={userEmail} />
-                            <DangerZoneSettings isAdmin={isAdmin} />
-                            <DeleteAccountSettings isAdmin={isAdmin} />
+                                <div className="flex items-center gap-3">
+                                    <ShieldAlert className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                    <div className="space-y-0.5">
+                                        <p className="text-sm font-medium text-foreground">
+                                            {isAdmin ? layered.advancedEntry.adminTitle : layered.advancedEntry.userTitle}
+                                        </p>
+                                        <p className="text-xs text-muted-foreground">
+                                            {isAdmin ? layered.advancedEntry.adminDesc : layered.advancedEntry.userDesc}
+                                        </p>
+                                    </div>
+                                </div>
+                                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            </button>
                         </div>
-                    </TabsContent>
-
-                    <TabsContent value="about" className="space-y-4 py-4">
-                        <AboutSettings />
-                    </TabsContent>
-                </Tabs>
+                    </div>
+                )}
             </DialogContent>
         </Dialog>
     );

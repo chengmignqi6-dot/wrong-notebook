@@ -105,7 +105,12 @@ export default function ImportTaskPage() {
             <QuestionSaveError message={saver.saveError} onDismiss={saver.dismissSaveError} />
             {task.status === "review" && task.result ? (
                 <CorrectionEditor
-                    initialData={{ ...task.result, source: task.result.source ?? task.source }}
+                    initialData={{
+                        ...task.result,
+                        source: task.result.source ?? task.source,
+                        gradeSemester: task.gradeSemester || task.result.gradeSemester,
+                        paperLevel: task.paperLevel || undefined,
+                    }}
                     imagePreview={image?.data ?? null}
                     onSave={save}
                     onCancel={() => router.push(backHref)}

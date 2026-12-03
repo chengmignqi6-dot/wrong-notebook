@@ -36,7 +36,13 @@ export function NotesCard({ item, onUpdate }: NotesCardProps) {
                         <SaveCancelButtons onSave={field.submit} onCancel={field.cancel} />
                     </div>
                 ) : (
-                    <div className="whitespace-pre-wrap">{item.userNotes ? <p className="text-foreground">{item.userNotes}</p> : <p className="text-muted-foreground italic">{t.detail.noNotes}</p>}</div>
+                    <div className="whitespace-pre-wrap">
+                        {item.userNotes ? (
+                            <p className="text-[15.5px] leading-[1.85] text-foreground">{item.userNotes}</p>
+                        ) : (
+                            <p className="rounded-xl bg-secondary/45 px-3.5 py-2.5 text-sm text-muted-foreground">{t.detail.noNotes}</p>
+                        )}
+                    </div>
                 )}
             </CardContent>
         </Card>

@@ -115,24 +115,6 @@ export function AccountSettings() {
         <div className="space-y-4 border rounded-lg p-4 bg-muted/30">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-2">
-                    <Label>{t.auth?.name || "Name"}</Label>
-                    <Input
-                        value={profile.name || ""}
-                        onChange={(e) => setProfile({ ...profile, name: e.target.value })}
-                    />
-                </div>
-                <div className="space-y-2">
-                    <Label>{t.auth?.email || "Email"}</Label>
-                    <Input
-                        value={profile.email || ""}
-                        onChange={(e) => setProfile({ ...profile, email: e.target.value })}
-                        type="email"
-                    />
-                </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-2">
                     <Label>{t.auth?.educationStage || "Education Stage"}</Label>
                     <Select
                         value={profile.educationStage || ""}
@@ -209,6 +191,24 @@ export function AccountSettings() {
                     {t.settings?.account?.gradeAppliedHint || "New questions will default to this grade. You can also configure AI grade recognition in General Settings."}
                 </p>
             )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t">
+                <div className="space-y-2">
+                    <Label>{t.auth?.name || "Name"}</Label>
+                    <Input
+                        value={profile.name || ""}
+                        onChange={(e) => setProfile({ ...profile, name: e.target.value })}
+                    />
+                </div>
+                <div className="space-y-2">
+                    <Label>{t.auth?.email || "Email"}</Label>
+                    <Input
+                        value={profile.email || ""}
+                        onChange={(e) => setProfile({ ...profile, email: e.target.value })}
+                        type="email"
+                    />
+                </div>
+            </div>
 
             <div className="space-y-3 pt-2 border-t">
                 <div className="space-y-2">

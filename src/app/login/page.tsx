@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { signIn } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,7 +14,6 @@ import { frontendLogger } from "@/lib/frontend-logger";
 import { usePageTitle } from "@/lib/page-title";
 
 export default function LoginPage() {
-    const router = useRouter();
     const { t } = useLanguage();
     usePageTitle(t.pageTitle.login);
     const [email, setEmail] = useState("");
@@ -57,15 +55,16 @@ export default function LoginPage() {
 
             if (result?.error === TOO_MANY_ATTEMPTS) {
                 setError(t.auth?.login?.tooManyAttempts || 'Too many failed attempts, please try again later');
+                setLoading(false);
             } else if (result?.error) {
                 setError(t.auth?.login?.failed || 'Login failed');
+                setLoading(false);
             } else {
-                router.push("/");
-                router.refresh();
+                // 使用原生整页跳转直接带新会话 Cookie 进入首页，避免 router.push + router.refresh 在高延迟公网下触发双倍串行往返
+                window.location.replace("/");
             }
         } catch {
             setError(t.auth?.login?.error || 'An error occurred');
-        } finally {
             setLoading(false);
         }
     };

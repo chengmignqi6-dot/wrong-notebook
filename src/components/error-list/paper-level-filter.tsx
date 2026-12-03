@@ -18,11 +18,11 @@ export function PaperLevelFilter({ value, onChange }: PaperLevelFilterProps) {
     if (loading) return null;
 
     return (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5">
             <Button
-                variant={value === "all" ? "default" : "outline"}
+                variant="outline"
                 size="sm"
-                className="rounded-full"
+                className={value === "all" ? "rounded-full border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "rounded-full"}
                 onClick={() => onChange("all")}
             >
                 {t.filter.all || "All"}
@@ -30,9 +30,9 @@ export function PaperLevelFilter({ value, onChange }: PaperLevelFilterProps) {
             {activeGroups.map((group) => (
                 <Button
                     key={group.id}
-                    variant={value === group.id ? "default" : "outline"}
+                    variant="outline"
                     size="sm"
-                    className="rounded-full"
+                    className={value === group.id ? "rounded-full border-foreground bg-foreground text-background hover:bg-foreground/90 hover:text-background" : "rounded-full"}
                     onClick={() => onChange(group.id)}
                 >
                     {group.name}

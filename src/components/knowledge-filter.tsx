@@ -246,10 +246,18 @@ export function KnowledgeFilter({
     // 或者 tagTree 为空，我们至少应该显示 availableGrades 或者不显示
     // 但根据现在的 seed 脚本，所有科目都是按年级分类的，所以应该没问题。
 
+    // 渐进式显露：未选具体年级时不渲染禁用的「章节」，未选具体章节时不渲染禁用的「知识点」，避免筛选栏出现死控件
+    const showChapterSelect = Boolean(gradeSemester && gradeSemester !== "all" && chapters.length > 0);
+    const showTagSelect = Boolean(showChapterSelect && chapter && chapter !== "all" && tags.length > 0);
+
+    if (!loading && filteredGrades.length === 0) {
+        return null;
+    }
+
     return (
-        <div className={`flex gap-2 ${className}`}>
+        <div className={`flex flex-wrap items-center gap-2 ${className ?? ""}`}>
             <Select value={gradeSemester} onValueChange={handleGradeChange} disabled={loading}>
-                <SelectTrigger className="w-[140px]">
+                <SelectTrigger className="h-9 w-[140px]">
                     <SelectValue placeholder={t.filter?.gradeShort || "Grade"} />
                 </SelectTrigger>
                 <SelectContent>
@@ -260,31 +268,35 @@ export function KnowledgeFilter({
                 </SelectContent>
             </Select>
 
-            <Select value={chapter} onValueChange={handleChapterChange} disabled={!gradeSemester || gradeSemester === "all"}>
-                <SelectTrigger className="w-[180px]">
-                    <SelectValue placeholder={t.filter?.chapter || "Chapter"} />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="all">{t.filter?.allChapters || "All chapters"}</SelectItem>
-                    {chapters.map(c => (
-                        <SelectItem key={c.id} value={c.name}>
-                            {c.name.replace(/^第\d+章\s*/, '')}
-                        </SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
+            {showChapterSelect && (
+                <Select value={chapter} onValueChange={handleChapterChange}>
+                    <SelectTrigger className="h-9 w-[180px]">
+                        <SelectValue placeholder={t.filter?.chapter || "Chapter"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">{t.filter?.allChapters || "All chapters"}</SelectItem>
+                        {chapters.map(c => (
+                            <SelectItem key={c.id} value={c.name}>
+                                {c.name.replace(/^第\d+章\s*/, '')}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
 
-            <Select value={tag} onValueChange={handleTagChange} disabled={!chapter || chapter === "all"}>
-                <SelectTrigger className="w-[140px]">
-                    <SelectValue placeholder={t.filter?.knowledgePoint || "Tag"} />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="all">{t.filter?.allKnowledgePoints || "All tags"}</SelectItem>
-                    {tags.map(tagName => (
-                        <SelectItem key={tagName} value={tagName}>{tagName}</SelectItem>
-                    ))}
-                </SelectContent>
-            </Select>
+            {showTagSelect && (
+                <Select value={tag} onValueChange={handleTagChange}>
+                    <SelectTrigger className="h-9 w-[150px]">
+                        <SelectValue placeholder={t.filter?.knowledgePoint || "Tag"} />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="all">{t.filter?.allKnowledgePoints || "All tags"}</SelectItem>
+                        {tags.map(tagName => (
+                            <SelectItem key={tagName} value={tagName}>{tagName}</SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
         </div>
     );
 }

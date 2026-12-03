@@ -6,6 +6,7 @@ import { Camera, Sparkles } from "lucide-react";
 import { BatchImportPanel } from "@/components/batch-import-panel";
 import { CorrectionEditor } from "@/components/correction-editor";
 import { ImageCropper } from "@/components/image-cropper";
+import { ImportContextBar, useImportContext } from "@/components/import-context-bar";
 import { ImportResultBanner } from "@/components/import-result-banner";
 import { PendingImportTask } from "@/components/import-tasks/pending-import-task";
 import { QuestionPartsBar } from "@/components/question-parts-bar";
@@ -34,8 +35,8 @@ export default function AddErrorPage() {
     usePageTitle(t.notebooks.title, notebook?.name, t.pageTitle.addError);
     // 录入方式：image 拍照，text 文字录入；记住上次的选择
     const [inputMode, setInputMode] = useStoredChoice<NotebookInputMode>(INPUT_MODE_STORAGE_KEY, NOTEBOOK_INPUT_MODES, "image");
-    // 拍照录入的错题来源，随任务保存
-    const [photoSource, setPhotoSource] = useState("");
+    // 录入前统一预选上下文（年级学期、卷别、来源），错题本锁定为当前错题本
+    const { context: importCtx, update: updateImportCtx } = useImportContext(notebookId);
 
     // 本页的题目都放入当前错题本
     const flow = useQuestionImport({
@@ -44,7 +45,9 @@ export default function AddErrorPage() {
         importSubjectId: notebookId,
         textNotebook: { id: notebookId, name: notebook?.name || "" },
         fixedSubjectId: notebookId,
-        source: photoSource.trim() || null,
+        gradeSemester: importCtx.gradeSemester || null,
+        paperLevel: importCtx.paperLevel || null,
+        source: importCtx.source.trim() || null,
     });
 
     useEffect(() => {
@@ -78,6 +81,13 @@ export default function AddErrorPage() {
 
                 {flow.step === "upload" && (
                     <div className="space-y-4">
+                        <ImportContextBar
+                            value={{ ...importCtx, notebookId }}
+                            onChange={updateImportCtx}
+                            lockedNotebook={notebook}
+                            disabled={flow.isBusy}
+                        />
+
                         <SegmentedControl
                             options={[
                                 { value: "image" as const, icon: Camera, label: t.app?.uploadImage || "Take Photo" },
@@ -99,7 +109,9 @@ export default function AddErrorPage() {
                             <BatchImportPanel
                                 images={flow.batchImages}
                                 subjectId={notebookId}
-                                source={photoSource}
+                                gradeSemester={importCtx.gradeSemester || null}
+                                paperLevel={importCtx.paperLevel || null}
+                                source={importCtx.source}
                                 onClose={flow.closeBatch}
                             />
                         ) : inputMode === "image" ? (
@@ -112,7 +124,7 @@ export default function AddErrorPage() {
                                         onDiscard={flow.discardParts}
                                     />
                                 )}
-                                <UploadZone onImageSelect={flow.selectImage} onImagesSelect={flow.selectImages} isAnalyzing={flow.isBusy} source={photoSource} onSourceChange={setPhotoSource} />
+                                <UploadZone onImageSelect={flow.selectImage} onImagesSelect={flow.selectImages} isAnalyzing={flow.isBusy} />
                             </>
                         ) : (
                             <TextInputZone
@@ -128,7 +140,12 @@ export default function AddErrorPage() {
 
                 {flow.step === "review" && flow.parsedData && (
                     <CorrectionEditor
-                        initialData={flow.parsedData}
+                        initialData={{
+                            ...flow.parsedData,
+                            gradeSemester: importCtx.gradeSemester || flow.parsedData.gradeSemester,
+                            paperLevel: importCtx.paperLevel || undefined,
+                            source: importCtx.source.trim() || flow.parsedData.source,
+                        }}
                         imagePreview={flow.currentImage}
                         onSave={flow.saveReviewed}
                         onCancel={flow.cancelReview}
