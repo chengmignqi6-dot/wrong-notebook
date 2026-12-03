@@ -69,10 +69,10 @@ export function MistakeCauseCard({
                                 return (
                                     <li key={item.name} className="flex items-center gap-1.5">
                                         <span
-                                            className="inline-block h-3 w-3 shrink-0 rounded-sm"
+                                            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
                                             style={{ backgroundColor: COLORS[index % COLORS.length] }}
                                         />
-                                        <span className="text-muted-foreground">
+                                        <span className="text-muted-foreground tabular-nums">
                                             {getMistakeStatusLabel(item.name, language)} {item.value} ({percent}%)
                                         </span>
                                     </li>
@@ -95,7 +95,7 @@ export function MistakeCauseCard({
                                     <li key={item.name} className="space-y-1">
                                         <div className="flex items-center justify-between text-sm">
                                             <span>{displayName}</span>
-                                            <span className="text-muted-foreground">{item.value}</span>
+                                            <span className="text-muted-foreground tabular-nums">{item.value}</span>
                                         </div>
                                         <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
                                             <div
@@ -111,7 +111,10 @@ export function MistakeCauseCard({
                             })}
                         </ul>
                     ) : (
-                        <p className="text-sm text-muted-foreground italic">{errorTypeEmptyText}</p>
+                        <div className="flex items-center gap-2.5 rounded-xl bg-secondary/45 px-3.5 py-2.5 text-[13px] leading-relaxed text-muted-foreground">
+                            <PieChartIcon className="h-4 w-4 shrink-0 text-muted-foreground/75" />
+                            <span>{errorTypeEmptyText}</span>
+                        </div>
                     )}
                 </div>
             </CardContent>

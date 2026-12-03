@@ -19,17 +19,19 @@ export function MasteryProgressBar({ total, newCount, reviewingCount, masteredCo
         { key: 'reviewing', count: reviewingCount, color: 'var(--warning)', label: t.wrongAnswerStats.reviewing },
         { key: 'mastered', count: masteredCount, color: 'var(--success)', label: t.wrongAnswerStats.mastered },
     ];
+    // 待复习按 /review 到期口径统计，可能与「复习中」存在交集，分母取较大值避免进度条总宽溢出 100%
+    const barTotal = Math.max(total, newCount + reviewingCount + masteredCount);
 
     return (
-        <div className="space-y-2">
-            <div className="flex h-3 w-full overflow-hidden rounded-full bg-muted">
+        <div className="space-y-2.5">
+            <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full bg-muted p-[1px]">
                 {segments.map((seg) => {
                     if (seg.count <= 0) return null;
-                    const pct = (seg.count / total) * 100;
+                    const pct = (seg.count / barTotal) * 100;
                     return (
                         <div
                             key={seg.key}
-                            className="h-full transition-all"
+                            className="h-full rounded-full transition-all"
                             style={{ width: `${pct}%`, backgroundColor: seg.color }}
                         />
                     );
@@ -45,7 +47,7 @@ export function MasteryProgressBar({ total, newCount, reviewingCount, masteredCo
                                 style={{ backgroundColor: seg.color }}
                             />
                             <span>{seg.label}</span>
-                            <span className="font-medium">{seg.count}</span>
+                            <span className="font-medium text-foreground tabular-nums">{seg.count}</span>
                         </div>
                     );
                 })}

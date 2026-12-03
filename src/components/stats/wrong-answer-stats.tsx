@@ -43,9 +43,14 @@ export function WrongAnswerStats({ url, weakTagsUrl, subjectId }: WrongAnswerSta
                 title={t.statsState?.wrongEmptyTitle || "No wrong answers yet"}
                 description={t.statsState?.wrongEmptyDesc || "Wrong answers you record will appear here."}
                 action={
-                    <Button asChild variant="outline" size="sm">
-                        <Link href="/">{t.statsState?.goToHome || "Go to Home"}</Link>
-                    </Button>
+                    <>
+                        <Button asChild size="sm">
+                            <Link href="/add">{t.notebooks?.addError || "Add Error"}</Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                            <Link href="/">{t.statsState?.goToHome || "Go to Home"}</Link>
+                        </Button>
+                    </>
                 }
             />
         );
@@ -53,6 +58,8 @@ export function WrongAnswerStats({ url, weakTagsUrl, subjectId }: WrongAnswerSta
 
     const masteryHref = (status: 'new' | 'reviewing' | 'mastered') =>
         subjectId ? `/notebooks/${subjectId}?mastery=${status}` : undefined;
+
+    const dueCount = data.dueReviewCount ?? data.newCount;
 
     return (
         <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-700">
@@ -69,10 +76,10 @@ export function WrongAnswerStats({ url, weakTagsUrl, subjectId }: WrongAnswerSta
                 />
                 <StatCard
                     title={t.wrongAnswerStats.new}
-                    value={data.newCount}
+                    value={dueCount}
                     description={t.wrongAnswerStats.newDesc}
                     icon={Clock}
-                    href={masteryHref('new')}
+                    href="/review"
                     aria-label={t.wrongAnswerStats.viewNew}
                 />
                 <StatCard
@@ -93,10 +100,10 @@ export function WrongAnswerStats({ url, weakTagsUrl, subjectId }: WrongAnswerSta
                 />
             </div>
 
-            {/* 三段式进度条：待复习 / 复习中 / 已掌握 */}
+            {/* 三段式进度条：待复习（与 /review 到期口径一致） / 复习中 / 已掌握 */}
             <MasteryProgressBar
                 total={data.totalErrors}
-                newCount={data.newCount}
+                newCount={dueCount}
                 reviewingCount={data.reviewingCount}
                 masteredCount={data.masteredCount}
             />

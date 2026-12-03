@@ -23,9 +23,9 @@ export function StatCard({ title, value, description, icon: Icon, href, ...rest 
                 <Icon className="h-4 w-4 text-muted-foreground" />
             </CardHeader>
             <CardContent>
-                <div className="text-2xl font-bold">{value}</div>
+                <div className="text-2xl font-bold tabular-nums tracking-tight">{value}</div>
                 {description && (
-                    <p className="text-xs text-muted-foreground">{description}</p>
+                    <p className="mt-0.5 text-xs text-muted-foreground tabular-nums">{description}</p>
                 )}
             </CardContent>
         </>
@@ -36,9 +36,9 @@ export function StatCard({ title, value, description, icon: Icon, href, ...rest 
             <Link
                 href={href}
                 aria-label={rest["aria-label"] ?? title}
-                className="block rounded-2xl outline-none transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring"
+                className="block rounded-[20px] outline-none transition-shadow hover:shadow-apple-md focus-visible:ring-2 focus-visible:ring-ring"
             >
-                <Card className="h-full transition-colors hover:border-primary/50 hover:bg-accent/40">
+                <Card className="h-full transition-colors hover:border-foreground/20 hover:bg-accent/30">
                     {content}
                 </Card>
             </Link>

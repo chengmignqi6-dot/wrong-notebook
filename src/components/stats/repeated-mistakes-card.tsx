@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { QuestionSummary } from "@/components/error-list/question-summary";
 import { Loader2, RotateCcw, Repeat } from "lucide-react";
 import { useLanguage } from "@/contexts/LanguageContext";
 import type { MasteryStatus } from "@/lib/mastery-status";
@@ -73,7 +74,10 @@ export function RepeatedMistakesCard({ url }: RepeatedMistakesCardProps) {
                         </Button>
                     </div>
                 ) : !data || data.items.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">{t.repeatedMistakes?.empty || "No questions answered wrong 2 or more times in the selected range."}</p>
+                    <div className="flex items-center gap-2.5 rounded-xl bg-secondary/45 px-4 py-3 text-sm text-muted-foreground">
+                        <Repeat className="h-4 w-4 shrink-0 text-muted-foreground/80" />
+                        <span>{t.repeatedMistakes?.empty || "No questions answered wrong 2 or more times in the selected range."}</span>
+                    </div>
                 ) : (
                     <ul className="divide-y">
                         {data.items.map((item, index) => (
@@ -85,9 +89,13 @@ export function RepeatedMistakesCard({ url }: RepeatedMistakesCardProps) {
                                         </span>
                                         <div className="min-w-0 flex-1">
                                             <div className="flex items-baseline gap-2">
-                                                <span className="truncate text-sm font-medium">
-                                                    {item.preview || t.repeatedMistakes?.noPreview || "(No question text)"}
-                                                </span>
+                                                {item.preview ? (
+                                                    <QuestionSummary text={item.preview} maxLength={60} className="truncate text-sm font-medium" />
+                                                ) : (
+                                                    <span className="truncate text-sm font-medium">
+                                                        {t.repeatedMistakes?.noPreview || "(No question text)"}
+                                                    </span>
+                                                )}
                                             </div>
                                             <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
                                                 {item.subjectName && <span>{item.subjectName}</span>}

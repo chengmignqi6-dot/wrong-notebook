@@ -18,44 +18,52 @@ export function SubjectPieChart({ title, data }: SubjectPieChartProps) {
                 <CardTitle>{title}</CardTitle>
             </CardHeader>
             <CardContent>
-                <div className="h-[200px]">
-                    <ResponsiveContainer width="100%" height="100%">
-                        <PieChart>
-                            <Pie
-                                data={data}
-                                cx="50%"
-                                cy="50%"
-                                innerRadius={50}
-                                outerRadius={70}
-                                fill={COLORS[0]}
-                                paddingAngle={5}
-                                dataKey="value"
-                            >
-                                {data.map((entry, index) => (
-                                    <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
-                                ))}
-                            </Pie>
-                            <Tooltip />
-                        </PieChart>
-                    </ResponsiveContainer>
-                </div>
-                {/* HTML 图例：色块 + 名称 + 数量 + 百分比，自动换行 */}
-                <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm">
-                    {data.map((item, index) => {
-                        const percent = total > 0 ? ((item.value / total) * 100).toFixed(0) : "0";
-                        return (
-                            <li key={item.name} className="flex items-center gap-1.5">
-                                <span
-                                    className="inline-block h-3 w-3 shrink-0 rounded-sm"
-                                    style={{ backgroundColor: COLORS[index % COLORS.length] }}
-                                />
-                                <span className="text-muted-foreground">
-                                    {item.name} {item.value} ({percent}%)
-                                </span>
-                            </li>
-                        );
-                    })}
-                </ul>
+                {data.length === 0 || total === 0 ? (
+                    <div className="rounded-xl bg-secondary/45 px-4 py-3 text-sm text-muted-foreground">
+                        —
+                    </div>
+                ) : (
+                    <>
+                        <div className="h-[200px]">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <PieChart>
+                                    <Pie
+                                        data={data}
+                                        cx="50%"
+                                        cy="50%"
+                                        innerRadius={50}
+                                        outerRadius={70}
+                                        fill={COLORS[0]}
+                                        paddingAngle={5}
+                                        dataKey="value"
+                                    >
+                                        {data.map((entry, index) => (
+                                            <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                                        ))}
+                                    </Pie>
+                                    <Tooltip />
+                                </PieChart>
+                            </ResponsiveContainer>
+                        </div>
+                        {/* HTML 图例：圆点 + 名称 + 数量 + 百分比，自动换行 */}
+                        <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-2 text-sm tabular-nums">
+                            {data.map((item, index) => {
+                                const percent = total > 0 ? ((item.value / total) * 100).toFixed(0) : "0";
+                                return (
+                                    <li key={item.name} className="flex items-center gap-1.5">
+                                        <span
+                                            className="inline-block h-2.5 w-2.5 shrink-0 rounded-full"
+                                            style={{ backgroundColor: COLORS[index % COLORS.length] }}
+                                        />
+                                        <span className="text-muted-foreground">
+                                            {item.name} {item.value} ({percent}%)
+                                        </span>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </>
+                )}
             </CardContent>
         </Card>
     );

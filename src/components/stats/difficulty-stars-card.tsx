@@ -44,26 +44,30 @@ export function DifficultyStarsCard({ title, subtitle, stats, unratedLabel }: Di
                             <li key={item.stars ?? 'unrated'} className="space-y-1">
                                 <div className="flex items-center justify-between text-sm">
                                     <span>{label}</span>
-                                    <span className="text-muted-foreground">
+                                    <span className="text-muted-foreground tabular-nums">
                                         {item.mastered} / {item.total}
                                     </span>
                                 </div>
-                                <div className="flex h-2 w-full overflow-hidden rounded-full bg-muted">
+                                <div className="flex h-2 w-full gap-0.5 overflow-hidden rounded-full bg-muted">
                                     {/* 已掌握部分 */}
-                                    <div
-                                        className="h-full"
-                                        style={{
-                                            width: `${masteredWidth}%`,
-                                            backgroundColor: CHART_MASTERED_COLOR,
-                                        }}
-                                    />
+                                    {item.mastered > 0 && (
+                                        <div
+                                            className="h-full rounded-full"
+                                            style={{
+                                                width: `${masteredWidth}%`,
+                                                backgroundColor: CHART_MASTERED_COLOR,
+                                            }}
+                                        />
+                                    )}
                                     {/* 未掌握部分 */}
-                                    <div
-                                        className="h-full bg-muted-foreground/20"
-                                        style={{
-                                            width: `${unmasteredWidth}%`,
-                                        }}
-                                    />
+                                    {item.total > item.mastered && (
+                                        <div
+                                            className="h-full rounded-full bg-muted-foreground/25"
+                                            style={{
+                                                width: `${unmasteredWidth}%`,
+                                            }}
+                                        />
+                                    )}
                                 </div>
                             </li>
                         );

@@ -16,16 +16,20 @@ interface StatsEmptyProps {
     className?: string;
 }
 
-/** 统计中心空状态：图标 + 标题 + 说明 + 可选操作 */
+/** 统计中心空状态：紧凑横排暖卡（图标 + 标题与引导说明 + 下一步行动） */
 export function StatsEmpty({ icon: Icon, title, description, action, className }: StatsEmptyProps) {
     return (
-        <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed bg-card/50 px-6 py-14 text-center", className)}>
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
-                <Icon className="h-7 w-7" />
+        <div className={cn("flex flex-col gap-3 rounded-[20px] border border-dashed border-border/85 bg-card/80 px-5 py-5 sm:flex-row sm:items-center sm:justify-between", className)}>
+            <div className="flex min-w-0 items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground">
+                    <Icon className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                    <p className="text-[15px] font-semibold tracking-tight text-foreground">{title}</p>
+                    {description && <p className="max-w-lg text-[13.5px] leading-relaxed text-muted-foreground">{description}</p>}
+                </div>
             </div>
-            <p className="font-medium">{title}</p>
-            {description && <p className="mt-1 max-w-sm text-sm text-muted-foreground">{description}</p>}
-            {action && <div className="mt-5">{action}</div>}
+            {action && <div className="flex shrink-0 flex-wrap items-center gap-2 sm:pl-3">{action}</div>}
         </div>
     );
 }
@@ -35,21 +39,25 @@ interface StatsErrorProps {
     onRetry: () => void;
 }
 
-/** 统计中心加载失败提示：错误说明 + 重试按钮 */
+/** 统计中心加载失败提示：紧凑横排错误卡 + 重试按钮 */
 export function StatsError({ className, onRetry }: StatsErrorProps) {
     const { t } = useLanguage();
     return (
-        <div className={cn("flex flex-col items-center justify-center rounded-2xl border border-dashed bg-card/50 px-6 py-14 text-center", className)}>
-            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
-                <AlertCircle className="h-7 w-7" />
+        <div className={cn("flex flex-col gap-3 rounded-[20px] border border-destructive/30 bg-destructive/[0.04] px-5 py-5 sm:flex-row sm:items-center sm:justify-between", className)}>
+            <div className="flex min-w-0 items-start gap-3.5">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+                    <AlertCircle className="h-5 w-5" />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                    <p className="text-[15px] font-semibold tracking-tight text-foreground">{t.statsState?.errorTitle || "Failed to load statistics"}</p>
+                    <p className="text-[13.5px] leading-relaxed text-muted-foreground">
+                        {t.statsState?.errorDesc || "Please check your network and try again."}
+                    </p>
+                </div>
             </div>
-            <p className="font-medium">{t.statsState?.errorTitle || "Failed to load statistics"}</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-                {t.statsState?.errorDesc || "Please check your network and try again."}
-            </p>
-            <div className="mt-5">
+            <div className="shrink-0">
                 <Button variant="outline" size="sm" onClick={onRetry}>
-                    <RotateCcw className="mr-2 h-4 w-4" />
+                    <RotateCcw className="h-4 w-4" />
                     {t.statsState?.retry || "Retry"}
                 </Button>
             </div>

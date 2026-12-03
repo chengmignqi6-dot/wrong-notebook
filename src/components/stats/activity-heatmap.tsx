@@ -5,7 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { useStatsData } from "@/lib/hooks/use-stats-data";
 import { ActivityStatsData } from "@/types/api";
-import { Loader2 } from "lucide-react";
+import { Award, Loader2 } from "lucide-react";
+import { STREAK_MILESTONE_DAYS } from "@/lib/milestones";
 
 interface ActivityHeatmapProps {
     url: string;
@@ -107,14 +108,29 @@ export function ActivityHeatmap({ url }: ActivityHeatmapProps) {
     const weekdayLabels = t.activityHeatmap?.weekdays ?? ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
     const visibleWeekdays = new Set([0, 2, 4]);
 
+    const streak7Reached = stats.currentStreak >= STREAK_MILESTONE_DAYS;
+
     return (
         <Card>
             <CardHeader className="pb-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <CardTitle className="text-base font-semibold">
-                        {t.activityHeatmap?.title || "Learning Calendar"}
-                    </CardTitle>
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <CardTitle className="text-base font-semibold">
+                            {t.activityHeatmap?.title || "Learning Calendar"}
+                        </CardTitle>
+                        {streak7Reached && (
+                            <span
+                                className="aha-badge-pop inline-flex items-center gap-1 rounded-full bg-[#2E9E76]/12 px-2.5 py-0.5 text-xs font-semibold text-[#237A5B] dark:text-[#4CC496]"
+                                data-testid="aha-streak-7"
+                            >
+                                <Award className="h-3.5 w-3.5" />
+                                {language === "en"
+                                    ? `${stats.currentStreak}-day streak`
+                                    : `连续满 ${STREAK_MILESTONE_DAYS} 天达成`}
+                            </span>
+                        )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground tabular-nums">
                         <span>
                             {t.activityHeatmap?.currentStreak || "Current Streak"}:{" "}
                             <span className="font-semibold text-foreground">{stats.currentStreak}</span>

@@ -70,7 +70,10 @@ export function WeakTagsCard({ url }: WeakTagsCardProps) {
             </CardHeader>
             <CardContent>
                 {items.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">{t.weakTags.empty}</p>
+                    <div className="flex items-center gap-2.5 rounded-xl bg-secondary/45 px-4 py-3 text-sm text-muted-foreground">
+                        <Award className="h-4 w-4 shrink-0 text-muted-foreground/80" />
+                        <span>{t.weakTags.empty}</span>
+                    </div>
                 ) : (
                     <ul className="divide-y">
                         {items.map((item, index) => {
@@ -100,9 +103,9 @@ export function WeakTagsCard({ url }: WeakTagsCardProps) {
                                                         : t.weakTags.recentNoPractice}
                                                 </span>
                                             </div>
-                                            <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-muted">
+                                            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-muted">
                                                 <div
-                                                    className="h-full rounded-full bg-destructive/70"
+                                                    className="h-full rounded-full bg-destructive/75"
                                                     style={{ width: `${Math.round(item.unmasteredRatio * 100)}%` }}
                                                 />
                                             </div>
@@ -112,7 +115,7 @@ export function WeakTagsCard({ url }: WeakTagsCardProps) {
                             );
                             return href ? (
                                 <li key={`${item.tagSet}-${item.subjectId}-${item.tag}`}>
-                                    <Link href={href} className="block rounded-md transition-colors hover:bg-accent/50">
+                                    <Link href={href} className="-mx-2 block rounded-xl px-2 transition-colors hover:bg-accent/50">
                                         {row}
                                     </Link>
                                 </li>

@@ -41,9 +41,14 @@ export function PracticeStats({ url }: PracticeStatsProps) {
                 title={t.statsState?.practiceEmptyTitle || "No practice records yet"}
                 description={t.statsState?.practiceEmptyDesc || "Practice questions will appear here after you complete practice sessions."}
                 action={
-                    <Button asChild variant="outline" size="sm">
-                        <Link href="/review">{t.statsState?.goToReview || "Go to Review"}</Link>
-                    </Button>
+                    <>
+                        <Button asChild size="sm">
+                            <Link href="/review">{t.statsState?.goToReview || "Go to Review"}</Link>
+                        </Button>
+                        <Button asChild variant="outline" size="sm">
+                            <Link href="/exams">{t.exam.title}</Link>
+                        </Button>
+                    </>
                 }
             />
         );
@@ -132,8 +137,8 @@ export function PracticeStats({ url }: PracticeStatsProps) {
                                         name={getDifficultyLabel(diff)}
                                         stackId="a"
                                         fill={DIFFICULTY_COLORS[diff] || COLORS[index % COLORS.length]}
-                                        radius={index === difficulties.length - 1 ? [4, 4, 0, 0] : [0, 0, 0, 0]}
-                                        barSize={32}
+                                        radius={index === difficulties.length - 1 ? [6, 6, 0, 0] : [0, 0, 0, 0]}
+                                        barSize={28}
                                     />
                                 ))}
                             </BarChart>

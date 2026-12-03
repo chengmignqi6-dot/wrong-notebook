@@ -74,14 +74,14 @@ export function WrongAnswerCharts({ data }: WrongAnswerChartsProps) {
                                 dataKey="added"
                                 name={t.wrongAnswerStats.added}
                                 fill={CHART_ADDED_COLOR}
-                                radius={[4, 4, 0, 0]}
+                                radius={[6, 6, 0, 0]}
                                 barSize={20}
                             />
                             <Bar
                                 dataKey="mastered"
                                 name={t.wrongAnswerStats.newlyMastered}
                                 fill={CHART_MASTERED_COLOR}
-                                radius={[4, 4, 0, 0]}
+                                radius={[6, 6, 0, 0]}
                                 barSize={20}
                             />
                         </BarChart>

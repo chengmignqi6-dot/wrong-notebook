@@ -21,16 +21,31 @@ const RANGE_OPTIONS = [
     { value: 'all', key: 'rangeAll', fallback: 'All Time' },
 ] as const satisfies readonly { value: StatsRange; key: string; fallback: string }[];
 
-/** 统计中心筛选栏：时间范围 + 学科，保存在 URL 中与 ?tab= 共存 */
-export function StatsFilterBar() {
+interface StatsFilterBarProps {
+    range?: StatsRange;
+    subject?: string;
+    /** 当前页签是否支持时间范围过滤；不支持时隐藏该控件，避免死控件 */
+    showRange?: boolean;
+    onRangeChange?: (range: StatsRange) => void;
+    onSubjectChange?: (subject: string) => void;
+}
+
+/** 统计中心筛选栏：时间范围（按需显示） + 学科，支持受控或 URL 同步 */
+export function StatsFilterBar({
+    range: controlledRange,
+    subject: controlledSubject,
+    showRange = true,
+    onRangeChange,
+    onSubjectChange,
+}: StatsFilterBarProps = {}) {
     const { t } = useLanguage();
     const router = useRouter();
     const pathname = usePathname();
     const searchParams = useSearchParams();
     const [subjects, setSubjects] = useState<Notebook[]>([]);
 
-    const range = parseStatsRange(searchParams.get("range"));
-    const subjectParam = searchParams.get("subject") ?? "";
+    const range = controlledRange ?? parseStatsRange(searchParams.get("range"));
+    const subjectParam = controlledSubject ?? (searchParams.get("subject") ?? "");
 
     useEffect(() => {
         let cancelled = false;
@@ -53,45 +68,56 @@ export function StatsFilterBar() {
     };
 
     const handleRangeChange = (next: StatsRange) => {
+        if (onRangeChange) {
+            onRangeChange(next);
+            return;
+        }
         // 30d 是默认值，URL 中省略
         updateParams("range", next === '30d' ? '' : next);
     };
 
     const handleSubjectChange = (value: string) => {
-        updateParams("subject", value === ALL_SUBJECTS_VALUE ? '' : value);
+        const next = value === ALL_SUBJECTS_VALUE ? '' : value;
+        if (onSubjectChange) {
+            onSubjectChange(next);
+            return;
+        }
+        updateParams("subject", next);
     };
 
     return (
-        <div className="flex flex-wrap items-center gap-2 mb-4">
-            {/* 时间范围 */}
-            <div className="flex rounded-lg bg-muted p-0.5" role="group" aria-label={t.stats?.timeRange || "Time Range"}>
-                {RANGE_OPTIONS.map(opt => {
-                    const active = range === opt.value;
-                    const text = t.stats?.[opt.key] || opt.fallback;
-                    return (
-                        <button
-                            key={opt.value}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => handleRangeChange(opt.value)}
-                            className={`rounded-md px-2.5 sm:px-3 py-1.5 text-xs sm:text-sm font-medium transition-colors whitespace-nowrap ${
-                                active
-                                    ? "bg-background text-foreground shadow-sm"
-                                    : "text-muted-foreground hover:text-foreground"
-                            }`}
-                        >
-                            {text}
-                        </button>
-                    );
-                })}
-            </div>
+        <div className="mb-4 flex flex-wrap items-center gap-2.5">
+            {/* 时间范围：仅在支持按时间段统计的页签展示 */}
+            {showRange && (
+                <div className="inline-flex h-9 items-center rounded-xl bg-secondary/80 p-1" role="group" aria-label={t.stats?.timeRange || "Time Range"}>
+                    {RANGE_OPTIONS.map(opt => {
+                        const active = range === opt.value;
+                        const text = t.stats?.[opt.key] || opt.fallback;
+                        return (
+                            <button
+                                key={opt.value}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => handleRangeChange(opt.value)}
+                                className={`h-full rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-all duration-150 sm:px-3 sm:text-[13px] ${
+                                    active
+                                        ? "bg-card font-semibold text-foreground shadow-[0_1px_3px_rgba(38,36,31,0.08)]"
+                                        : "text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                                {text}
+                            </button>
+                        );
+                    })}
+                </div>
+            )}
 
-            {/* 学科筛选 */}
+            {/* 学科筛选：与时间分段器同高（h-9）对齐 */}
             <Select
                 value={subjectParam || ALL_SUBJECTS_VALUE}
                 onValueChange={handleSubjectChange}
             >
-                <SelectTrigger className="h-8 w-auto min-w-[7rem] text-xs sm:text-sm">
+                <SelectTrigger className="h-9 w-auto min-w-[7.5rem] text-xs sm:text-[13px]">
                     <SelectValue placeholder={t.stats?.allSubjects || "All Subjects"} />
                 </SelectTrigger>
                 <SelectContent>
